@@ -2,6 +2,12 @@
 
 Changes follow the spirit of Keep a Changelog. Versions follow Semantic Versioning; 0.x releases are previews.
 
+## 0.1.4 — 2026-11-30
+
+### Changed
+
+- Start with 144 ppi and Original vector paths selected by default, preserving vector coordinates unless optimization is explicitly selected.
+
 ## 0.1.3 — 2026-11-30
 
 ### Changed
