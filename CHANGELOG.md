@@ -2,6 +2,13 @@
 
 Changes follow the spirit of Keep a Changelog. Versions follow Semantic Versioning; 0.x releases are previews.
 
+## 0.1.7 — 2026-11-30
+
+### Fixed
+
+- Recognized sRGB images now optimize inside Figma's nested iframe even when browser Web Crypto is unavailable. Profile fingerprints use bundled SHA-256 instead of `crypto.subtle`.
+- Added an isolated-iframe regression check without browser crypto. Verified a native Figma 72 ppi export and opened both pages in Acrobat without a warning; the earlier intermittent Acrobat warning could not be reproduced and is not claimed fixed.
+
 ## 0.1.6 — 2026-11-30
 
 ### Changed

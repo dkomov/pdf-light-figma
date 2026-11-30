@@ -4,7 +4,7 @@
 
 Export selected Figma frames as smaller PDFs, with control over image resolution and vector precision. A small, local-first, open-source companion to [PDF Light for macOS](https://github.com/dkomov/pdf-light).
 
-**Developer preview · v0.1.6 · MIT.** The PDF engine and browser interface are tested automatically. Selection loading has been verified in Figma desktop; the complete export acceptance checklist remains in progress before a stable release. It is not yet listed in Figma Community.
+**Developer preview · v0.1.7 · MIT.** The PDF engine and browser interface are tested automatically. Selection loading has been verified in Figma desktop; the complete export acceptance checklist remains in progress before a stable release. It is not yet listed in Figma Community.
 
 <p><img src="docs/ui-light.png" alt="PDF Light export settings in light mode" width="360"> <img src="docs/ui-dark.png" alt="PDF Light export settings in dark mode" width="360"></p>
 
@@ -21,7 +21,7 @@ Export selected Figma frames as smaller PDFs, with control over image resolution
 
 ## Install the preview
 
-1. Download `pdf-light-figma-0.1.6.zip` from [Releases](https://github.com/dkomov/pdf-light-figma/releases) and extract it.
+1. Download `pdf-light-figma-0.1.7.zip` from [Releases](https://github.com/dkomov/pdf-light-figma/releases) and extract it.
 2. Open a design file in **Figma desktop**.
 3. Choose **Plugins → Development → Import plugin from manifest…**, then select the extracted `manifest.json`.
 4. Run **PDF Light** from the Development menu and select frames.

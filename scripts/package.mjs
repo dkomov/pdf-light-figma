@@ -25,6 +25,7 @@ for (const file of [
 ])
   entries["docs/" + file] = new Uint8Array(await readFile("docs/" + file));
 for (const pkg of [
+  "@noble/hashes",
   "pdf-lib",
   "@pdf-lib/standard-fonts",
   "@pdf-lib/upng",

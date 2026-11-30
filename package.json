@@ -1,6 +1,6 @@
 {
   "name": "pdf-light-figma",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -15,6 +15,7 @@
     "package": "npm run build && node scripts/package.mjs"
   },
   "dependencies": {
+    "@noble/hashes": "2.4.0",
     "fflate": "0.8.3",
     "pdf-lib": "1.17.1"
   },

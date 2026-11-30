@@ -1,3 +1,4 @@
+import { profileFingerprint } from "./color-profile";
 import {
   PDFDocument,
   PDFName,
@@ -65,7 +66,7 @@ function imageFilter(d: PDFDict) {
 const srgbProfiles = new Set([
   "2b3aa1645779a9e634744faf9b01e9102b0c9b88fd6deced7934df86b949af7e",
 ]);
-async function imageColorSpace(d: PDFDict) {
+function imageColorSpace(d: PDFDict) {
   const cs = d.lookup(name("ColorSpace"));
   if (cs instanceof PDFName) return cs.decodeText();
   if (
@@ -75,19 +76,10 @@ async function imageColorSpace(d: PDFDict) {
   )
     return "";
   const profile = cs.lookup(1);
-  if (
-    !(profile instanceof PDFRawStream) ||
-    numeric(profile.dict, "N") !== 3 ||
-    !globalThis.crypto?.subtle
-  )
+  if (!(profile instanceof PDFRawStream) || numeric(profile.dict, "N") !== 3)
     return "";
   const data = decoded(profile);
-  const digest = new Uint8Array(
-    await crypto.subtle.digest("SHA-256", new Uint8Array(data)),
-  );
-  const hash = Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join(
-    "",
-  );
+  const hash = profileFingerprint(data);
   return srgbProfiles.has(hash) ? "DeviceRGB" : "";
 }
 function decoded(s: PDFRawStream) {
@@ -305,7 +297,7 @@ export async function optimizePdf(
       }
       let cs = "";
       try {
-        cs = await imageColorSpace(s.dict);
+        cs = imageColorSpace(s.dict);
       } catch {
         /* Retain malformed profiles. */
       }
