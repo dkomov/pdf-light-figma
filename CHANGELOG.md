@@ -2,6 +2,12 @@
 
 Changes follow the spirit of Keep a Changelog. Versions follow Semantic Versioning; 0.x releases are previews.
 
+## 0.1.3 — 2026-11-30
+
+### Changed
+
+- Vector precision controls now show `0.001`, `0.01`, and `0.1` in every language. Original mode still preserves coordinates without rounding.
+
 ## 0.1.2 — 2026-11-30
 
 ### Changed
