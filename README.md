@@ -4,7 +4,7 @@
 
 Export selected Figma frames as smaller PDFs, with control over image resolution and vector precision. A small, local-first, open-source companion to [PDF Light for macOS](https://github.com/dkomov/pdf-light).
 
-**Developer preview · v0.1.2 · MIT.** The PDF engine and browser interface are tested automatically. Selection loading has been verified in Figma desktop; the complete export acceptance checklist remains in progress before a stable release. It is not yet listed in Figma Community.
+**Developer preview · v0.1.3 · MIT.** The PDF engine and browser interface are tested automatically. Selection loading has been verified in Figma desktop; the complete export acceptance checklist remains in progress before a stable release. It is not yet listed in Figma Community.
 
 <p><img src="docs/ui-light.png" alt="PDF Light export settings in light mode" width="360"> <img src="docs/ui-dark.png" alt="PDF Light export settings in dark mode" width="360"></p>
 
@@ -13,7 +13,7 @@ Export selected Figma frames as smaller PDFs, with control over image resolution
 - Follows the frames selected on the current page; reorder pages by dragging or using keyboard-accessible arrow buttons.
 - Exports one combined PDF, or separate PDFs in one ZIP download.
 - Downsamples supported raster images to **288, 144, or 72 ppi**, based on their actual placement in the PDF. Never upscales small images.
-- Keeps vector paths as vectors. Choose original coordinates, light optimization (`x.xx`), or strong optimization (`x.x`). Large transforms retain extra digits to avoid magnifying rounding error.
+- Keeps vector paths as vectors. Choose original coordinates, light optimization (`0.01`), or strong optimization (`0.1`). Large transforms retain extra digits to avoid magnifying rounding error.
 - Calculates the file first, then displays its actual download size. A change to the selection, page contents, or settings invalidates the prepared file.
 - Fits the window height to its contents, with scrolling for long selections. Uses a single Figma-provided title bar.
 - Uses a #CCFF00 lime accent and Figma's light/dark theme. English by default, with remembered Russian, German, French, Spanish, Italian, Simplified Chinese, Japanese, and Korean translations.
@@ -21,7 +21,7 @@ Export selected Figma frames as smaller PDFs, with control over image resolution
 
 ## Install the preview
 
-1. Download `pdf-light-figma-0.1.2.zip` from [Releases](https://github.com/dkomov/pdf-light-figma/releases) and extract it.
+1. Download `pdf-light-figma-0.1.3.zip` from [Releases](https://github.com/dkomov/pdf-light-figma/releases) and extract it.
 2. Open a design file in **Figma desktop**.
 3. Choose **Plugins → Development → Import plugin from manifest…**, then select the extracted `manifest.json`.
 4. Run **PDF Light** from the Development menu and select frames.
@@ -49,7 +49,7 @@ Image compression and path rounding can change appearance. Inspect important wor
 
 The engine handles 8-bit DeviceRGB/DeviceGray images with supported stream encodings and simple grayscale transparency masks. CMYK, ICC/indexed colors, predictor-encoded images, inline images, complex masks, and uncertain resource usage are retained conservatively. A message explains when some images were kept. Some documents will therefore shrink mainly through vector and PDF stream optimization.
 
-Text follows Figma's native PDF export: this plugin does not deliberately outline or rasterize it. It cannot restore searchable text if Figma already exported outlines. Original vector mode preserves path operands; it does not imply that Figma's original precision was exactly three decimal places.
+Text follows Figma's native PDF export: this plugin does not deliberately outline or rasterize it. It cannot restore searchable text if Figma already exported outlines. The `0.001` option is labeled Original and preserves path operands without rounding; its label does not imply that Figma's original precision was exactly three decimal places.
 
 The plugin accepts 1–100 selected **FRAME** nodes and at most 200 MB of raw exported PDFs per job. Individual images above 32 million pixels are retained to limit canvas memory. These limits reduce memory pressure but do not guarantee a large export will fit every computer.
 
