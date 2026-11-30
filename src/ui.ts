@@ -4,7 +4,6 @@ import { rasterize } from "./raster";
 import { filename, uniqueNames } from "./files";
 import { zipSync } from "fflate";
 import fileIcon from "./assets/file.svg";
-import closeIcon from "./assets/close.svg";
 import heartIcon from "./assets/heart.svg";
 import refreshIcon from "./assets/refresh.svg";
 import gripIcon from "./assets/grip.svg";
@@ -92,7 +91,7 @@ function render() {
     display: string[],
   ) =>
     `<div class="options" role="radiogroup" aria-label="${esc(t(group === "ppi" ? "raster" : "vector"))}">${values.map((v, i) => `<button class="option" role="radio" aria-checked="${settings[group] === v}" data-group="${group}" data-value="${v}" ${disabled ? "disabled" : ""}><strong>${display[i]}</strong><span>${esc(t(labels[i]))}</span></button>`).join("")}</div>`;
-  root.innerHTML = `<header>${icon(fileIcon)}<h1>PDF Light</h1><span class="muted">${esc(t("forFigma"))}</span><button id="close" aria-label="${esc(t("close"))}">${icon(closeIcon)}</button></header>
+  root.innerHTML = `
  ${
    frames.length
      ? `<div class="settings"><section><div class="heading"><h2>${esc(t("selected", { n: frames.length }))}</h2><small>${esc(t("page"))}</small></div><p class="muted order-hint">${esc(t("order"))}</p><div class="frames">${frames.map((f, i) => `<div class="frame" draggable="${!disabled}" data-id="${esc(f.id)}">${icon(gripIcon)}${thumbs.has(f.id) ? `<img class="thumbnail" style="padding:0" alt="" src="${thumbs.get(f.id)}">` : '<span class="thumbnail" aria-hidden="true"><i></i><i></i><i></i></span>'}<div class="frame-label"><p class="frame-name">${esc(f.name)}</p><p class="muted">${Math.round(f.width)} × ${Math.round(f.height)} px</p></div><small>${String(i + 1).padStart(2, "0")}</small><div class="reorder"><button data-move="${i},${i - 1}" aria-label="${esc(t("moveUp") + ": " + f.name)}" ${disabled || i === 0 ? "disabled" : ""}>↑</button><button data-move="${i},${i + 1}" aria-label="${esc(t("moveDown") + ": " + f.name)}" ${disabled || i === frames.length - 1 ? "disabled" : ""}>↓</button></div></div>`).join("")}</div></section>
@@ -116,8 +115,6 @@ function render() {
          .join("")}</div><p class="muted">${esc(t("langHint"))}</p></div>`
      : ""
  }</div></footer>`;
-  root.querySelector<HTMLButtonElement>("#close")!.onclick = () =>
-    send({ type: "close" });
   root.querySelector<HTMLButtonElement>("#thanks")!.onclick = () =>
     send({ type: "thanks" });
   root.querySelector<HTMLButtonElement>("#language")!.onclick = () => {
@@ -357,5 +354,26 @@ document.addEventListener("click", (e) => {
     render();
   }
 });
+// Measure the content, not the viewport: measuring scrollHeight would preserve
+// the old empty space when content shrinks. ResizeObserver also covers wrapping,
+// translations, progress messages and fonts settling after the first render.
+let lastHeight = 0;
+let resizeFrame = 0;
+function fitWindow() {
+  cancelAnimationFrame(resizeFrame);
+  resizeFrame = requestAnimationFrame(() => {
+    const available = window.screen.availHeight;
+    const limit = available > 0 ? Math.max(240, available - 160) : 840;
+    const height = Math.max(
+      180,
+      Math.min(840, limit, Math.ceil(root.getBoundingClientRect().height)),
+    );
+    if (height === lastHeight) return;
+    lastHeight = height;
+    send({ type: "resize", height });
+  });
+}
 render();
+new ResizeObserver(fitWindow).observe(root);
+window.addEventListener("resize", fitWindow);
 send({ type: "ready" });

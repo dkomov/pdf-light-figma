@@ -2,6 +2,17 @@
 
 Changes follow the spirit of Keep a Changelog. Versions follow Semantic Versioning; 0.x releases are previews.
 
+## 0.1.2 — 2026-11-30
+
+### Changed
+
+- Adopted the #CCFF00 lime accent in light and dark themes and selected the document/lightning icon.
+- Removed the duplicate title and close button inside the plugin iframe; Figma supplies the window header.
+
+### Fixed
+
+- Window height now follows content changes, including frame selection, translations and progress messages, instead of leaving blank space below the footer. Tall content remains scrollable with a bounded window height.
+
 ## 0.1.1 — 2026-11-30
 
 ### Fixed

@@ -27,6 +27,10 @@ The host's native export promise cannot be cancelled; the result is discarded if
 
 A browser-based preview is not proof of integration with Figma. Controller contract tests use a simulated Figma host; the release checklist separately requires native desktop import, selection, theme, PDF download and ZIP checks.
 
+## Window sizing
+
+The iframe observes its content root with `ResizeObserver` and sends a height request on the next animation frame. It measures the root bounding rectangle, not viewport/scroll height, so it can shrink as well as grow. The controller validates the height, fixes the width at 440 px and caps height at 840 px. The UI also considers available screen height; overflowing content scrolls. Identical height requests are deduplicated to avoid a resize feedback loop. Figma supplies the sole window title bar and close button.
+
 ## Localization and assets
 
 `src/locales.json` is the single translation catalog. Count-based labels use placeholders instead of English plural rules. Tests enforce key and placeholder parity. English is the initial locale; valid explicit choices are saved in `figma.clientStorage`.

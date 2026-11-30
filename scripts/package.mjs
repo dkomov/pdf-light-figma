@@ -4,6 +4,9 @@ const version = JSON.parse(await readFile("package.json", "utf8")).version;
 const entries = {};
 for (const file of [
   "manifest.json",
+  "assets/icon.svg",
+  "assets/icon-128.png",
+  "assets/icon-512.png",
   "dist/code.js",
   "dist/ui.html",
   "LICENSE",
