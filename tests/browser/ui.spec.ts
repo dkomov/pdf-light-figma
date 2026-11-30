@@ -387,3 +387,46 @@ test("JPEG images with transparency shrink at all three PPI levels", async ({
     sizes.push(output.length);
   }
 });
+
+test("profile fingerprints work without browser crypto in an isolated iframe", async ({
+  page,
+}) => {
+  const { build } = await import("esbuild");
+  const bundle = await build({
+    stdin: {
+      contents:
+        "import {profileFingerprint} from './src/color-profile';window.fingerprint=profileFingerprint;",
+      resolveDir: process.cwd(),
+      loader: "ts",
+    },
+    bundle: true,
+    write: false,
+    format: "iife",
+    platform: "browser",
+    target: "es2020",
+  });
+  await page.route("http://localhost/profile-test", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: '<iframe sandbox="allow-scripts" srcdoc="<!doctype html><p>Plugin iframe</p>"></iframe>',
+    }),
+  );
+  await page.goto("http://localhost/profile-test");
+  const frame = page.frames().find((f) => f !== page.mainFrame())!;
+  await frame.evaluate(() =>
+    Object.defineProperty(window, "crypto", {
+      configurable: true,
+      value: undefined,
+    }),
+  );
+  await frame.addScriptTag({ content: bundle.outputFiles[0].text });
+  const hashes = await frame.evaluate(() =>
+    ["", "abc"].map((text) =>
+      (window as any).fingerprint(new TextEncoder().encode(text)),
+    ),
+  );
+  expect(hashes).toEqual([
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+  ]);
+});

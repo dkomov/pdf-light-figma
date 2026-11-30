@@ -2,14 +2,15 @@
 
 PDF Light is MIT-licensed. Runtime dependencies are bundled into `dist/ui.html`:
 
-| Package                 | License      | Purpose                               |
-| ----------------------- | ------------ | ------------------------------------- |
-| pdf-lib                 | MIT          | PDF reading, writing and page copying |
-| @pdf-lib/standard-fonts | MIT          | Standard-font metrics used by pdf-lib |
-| @pdf-lib/upng           | MIT          | PNG support used by pdf-lib           |
-| pako                    | MIT and Zlib | Deflate support used by pdf-lib       |
-| tslib                   | 0BSD         | TypeScript runtime helpers            |
-| fflate                  | MIT          | ZIP output                            |
+| Package                 | License      | Purpose                                   |
+| ----------------------- | ------------ | ----------------------------------------- |
+| @noble/hashes           | MIT          | Local SHA-256 for ICC profile recognition |
+| pdf-lib                 | MIT          | PDF reading, writing and page copying     |
+| @pdf-lib/standard-fonts | MIT          | Standard-font metrics used by pdf-lib     |
+| @pdf-lib/upng           | MIT          | PNG support used by pdf-lib               |
+| pako                    | MIT and Zlib | Deflate support used by pdf-lib           |
+| tslib                   | 0BSD         | TypeScript runtime helpers                |
+| fflate                  | MIT          | ZIP output                                |
 
 pdf-lib includes stream-decoder code originating from Mozilla PDF.js and XPDF under Apache-2.0; the source comments are retained in the bundled output. Package license/notice files are included in the release's `licenses/` directory. The lockfile records exact dependency versions.
 

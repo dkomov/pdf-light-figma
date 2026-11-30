@@ -33,3 +33,9 @@ Automated tests cover singleton filter arrays at 288/144/72 ppi, vector-only gra
 A local two-page Figma export was also inspected without publishing its content. The previous engine skipped both color images at every setting. The corrected engine retained them at 288 ppi when downsampling was unnecessary or increased encoded size; at 144 and 72 ppi it resized both images and their masks. The large image changed from 2048 × 1116 to 1584 × 864 and 792 × 432 respectively. Approximate file sizes with Original vector paths were 1.75, 1.73, and 1.63 MB. Poppler renders of both pages differed only inside the two raster-image bounds; page layout, vector content and text outside those bounds were unchanged. No private document content is included in the repository or release.
 
 These checks exercise the bundled optimizer on native Figma-exported PDFs. They do not replace the remaining interactive Figma export acceptance checklist.
+
+## Native Figma verification (0.1.7)
+
+The 0.1.5 standalone-browser test did not cover the actual nested plugin environment: its Web Crypto dependency caused recognized ICC images to be retained inside Figma. Version 0.1.7 removes that dependency and adds an isolated-iframe hash regression with `window.crypto` unavailable.
+
+Verified in Figma desktop with two selected 1200 × 1700 frames, combined PDF, 72 ppi and Original vectors. The UI reported 1.63 MB; the downloaded PDF was 1,630,772 bytes with two pages. Color images and masks measured 792 × 432 and 81 × 81. The automatic page/frame filename was present in the save dialog. Both downloaded pages were opened and viewed in Adobe Acrobat without a warning. The user's earlier intermittent Acrobat warning was not reproduced on the earlier 288 ppi file either; no fix for that warning is asserted. Native ZIP and broader export acceptance remain pending.
