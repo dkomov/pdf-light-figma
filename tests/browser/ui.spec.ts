@@ -20,7 +20,13 @@ async function boot(page: any) {
 }
 async function send(page: any, m: unknown) {
   await page.evaluate(
-    (m: unknown) => window.postMessage({ pluginMessage: m }, "*"),
+    (m: unknown) =>
+      window.postMessage(
+        {
+          pluginMessage: { ...(m as object), channel: "__PDF_LIGHT_CHANNEL__" },
+        },
+        "*",
+      ),
     m,
   );
 }
@@ -194,4 +200,58 @@ test("a rejected native request can be retried", async ({ page }) => {
   await expect(page.locator(".status")).toHaveText(
     "The document changed. Calculate again.",
   );
+});
+
+test("selection arrives through a nested Figma-style host bridge", async ({
+  page,
+}) => {
+  await page.setContent('<iframe id="bridge"></iframe>');
+  const bridge = page.frames()[1];
+  await bridge.setContent('<iframe id="plugin"></iframe>');
+  const plugin = page.frames()[2];
+  await plugin.setContent(await readFile("dist/ui.html", "utf8"));
+  await page.evaluate((frames) => {
+    const bridge =
+      document.querySelector<HTMLIFrameElement>("#bridge")!.contentWindow!;
+    const target =
+      bridge.document.querySelector<HTMLIFrameElement>(
+        "#plugin",
+      )!.contentWindow!;
+    target.postMessage(
+      {
+        pluginMessage: {
+          type: "selection",
+          revision: 1,
+          frames,
+          channel: "__PDF_LIGHT_CHANNEL__",
+        },
+      },
+      "*",
+    );
+  }, frames);
+  await expect(plugin.locator(".frame-name")).toHaveCount(3, { timeout: 1500 });
+});
+
+test("host messages with an incorrect run channel are ignored", async ({
+  page,
+}) => {
+  await boot(page);
+  await page.evaluate(
+    (frames) =>
+      window.postMessage(
+        {
+          pluginMessage: {
+            type: "selection",
+            revision: 1,
+            frames,
+            channel: "other-run",
+          },
+        },
+        "*",
+      ),
+    frames,
+  );
+  await expect(page.locator("#export")).toBeDisabled();
+  await send(page, { type: "selection", revision: 2, frames });
+  await expect(page.locator(".frame-name")).toHaveCount(3);
 });

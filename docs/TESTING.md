@@ -8,9 +8,9 @@
 
 A local additional check rendered the generated source and optimized transparency fixture in PDFium at 2× resolution. Both pages had matching geometry and visible text; mean absolute channel difference was approximately 0.15/255. This is one controlled fixture, not a universal quality guarantee. Such render checks should be expanded before a stable release.
 
-## Native Figma acceptance — still pending for v0.1.0
+## Native Figma acceptance — in progress for v0.1.1
 
-The automated browser and simulated-controller checks do not replace this checklist. The first development session could inspect the desktop app but could not complete import while Figma showed a reconnect warning.
+The automated browser and simulated-controller checks do not replace this checklist. The initial 0.1.0 import completed on the user’s computer but exposed a message-bridge bug that the flat browser harness missed. Version 0.1.1 adds a nested-iframe regression test and per-run channel validation. A real selected frame is now confirmed visible in Figma desktop. Complete export acceptance remains pending.
 
 - [ ] Import the release manifest in Figma desktop; supply a Figma-assigned plugin ID if required.
 - [ ] Start empty; select and deselect frames; switch pages; verify no original nodes change.

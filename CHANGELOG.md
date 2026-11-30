@@ -2,6 +2,14 @@
 
 Changes follow the spirit of Keep a Changelog. Versions follow Semantic Versioning; 0.x releases are previews.
 
+## 0.1.1 — 2026-11-30
+
+### Fixed
+
+- Selection messages now reach the UI through Figma's nested sandbox bridge. The previous direct-parent check incorrectly discarded valid host messages.
+- Both message directions use a per-run channel identifier so messages from other plugin runs are ignored.
+- Added nested-frame and channel regression tests; confirmed a selected frame appears in the Figma desktop plugin.
+
 ## 0.1.0 — 2026-11-30
 
 ### Added

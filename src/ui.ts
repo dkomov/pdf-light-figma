@@ -37,8 +37,9 @@ let result: Prepared | undefined,
   incoming: { name: string; bytes: Uint8Array }[] = [];
 let dragId = "";
 const thumbs = new Map<string, string>();
-const send = (message: unknown) =>
-  parent.postMessage({ pluginMessage: message }, "*");
+const channel = "__PDF_LIGHT_CHANNEL__";
+const send = (message: Record<string, unknown>) =>
+  parent.postMessage({ pluginMessage: { ...message, channel } }, "*");
 const esc = (s: string) =>
   s.replace(
     /[&<>"']/g,
@@ -284,9 +285,8 @@ function saveDownload() {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 window.addEventListener("message", (event) => {
-  if (event.source !== parent) return;
   const m = event.data?.pluginMessage;
-  if (!m || typeof m.type !== "string") return;
+  if (!m || m.channel !== channel || typeof m.type !== "string") return;
   if (m.type === "locale" && m.locale in catalog.locales) {
     locale = m.locale;
     render();
