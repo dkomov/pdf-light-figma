@@ -354,5 +354,26 @@ document.addEventListener("click", (e) => {
     render();
   }
 });
+// Measure the content, not the viewport: measuring scrollHeight would preserve
+// the old empty space when content shrinks. ResizeObserver also covers wrapping,
+// translations, progress messages and fonts settling after the first render.
+let lastHeight = 0;
+let resizeFrame = 0;
+function fitWindow() {
+  cancelAnimationFrame(resizeFrame);
+  resizeFrame = requestAnimationFrame(() => {
+    const available = window.screen.availHeight;
+    const limit = available > 0 ? Math.max(240, available - 160) : 840;
+    const height = Math.max(
+      180,
+      Math.min(840, limit, Math.ceil(root.getBoundingClientRect().height)),
+    );
+    if (height === lastHeight) return;
+    lastHeight = height;
+    send({ type: "resize", height });
+  });
+}
 render();
+new ResizeObserver(fitWindow).observe(root);
+window.addEventListener("resize", fitWindow);
 send({ type: "ready" });

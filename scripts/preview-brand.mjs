@@ -79,11 +79,9 @@ try {
     await p.setContent(
       `<style>body{margin:0}</style><img width="128" height="128" src="${icons[i]}">`,
     );
-    await p
-      .locator("img")
-      .screenshot({
-        path: `docs/brand/icon-${["compress", "lightning", "fold"][i]}-512.png`,
-      });
+    await p.locator("img").screenshot({
+      path: `docs/brand/icon-${["compress", "lightning", "fold"][i]}-512.png`,
+    });
     await p.close();
   }
 } finally {

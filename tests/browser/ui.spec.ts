@@ -255,3 +255,57 @@ test("host messages with an incorrect run channel are ignored", async ({
   await send(page, { type: "selection", revision: 2, frames });
   await expect(page.locator(".frame-name")).toHaveCount(3);
 });
+
+test("window follows content height when frames are added and removed", async ({
+  page,
+}) => {
+  await boot(page);
+  // A large virtual screen keeps this test focused on content sizing; the host
+  // controller separately tests the maximum height clamp.
+  await page.evaluate(() =>
+    Object.defineProperty(window.screen, "availHeight", {
+      value: 1400,
+      configurable: true,
+    }),
+  );
+  const measured = () =>
+    page.evaluate(() => ({
+      height: Math.ceil(
+        document.querySelector("#app")!.getBoundingClientRect().height,
+      ),
+      requested: (window as any).requests
+        .filter((m: any) => m.type === "resize")
+        .slice(-1)[0]?.height,
+    }));
+  await send(page, {
+    type: "selection",
+    revision: 1,
+    frames: frames.slice(0, 1),
+  });
+  await expect
+    .poll(async () => {
+      const s = await measured();
+      return s.requested === s.height;
+    })
+    .toBe(true);
+  const one = await measured();
+  await send(page, { type: "selection", revision: 2, frames });
+  await expect
+    .poll(async () => {
+      const s = await measured();
+      return s.requested === s.height && s.height > one.height;
+    })
+    .toBe(true);
+  await send(page, {
+    type: "selection",
+    revision: 3,
+    frames: frames.slice(0, 1),
+  });
+  await expect
+    .poll(async () => {
+      const s = await measured();
+      return s.requested === one.height && s.height === one.height;
+    })
+    .toBe(true);
+  await expect(page.locator("header,#close")).toHaveCount(0);
+});

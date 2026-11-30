@@ -12,6 +12,7 @@ function harness(
     new Uint8Array([1, 2, 3]),
 ) {
   const sent: any[] = [];
+  const sizes: number[][] = [];
   let channel = "";
   const events: Record<string, Function> = {};
   const pageEvents: Record<string, Function> = {};
@@ -30,7 +31,10 @@ function harness(
   };
   const figma: any = {
     currentPage: page,
-    ui: { postMessage: (m: any) => sent.push(m) },
+    ui: {
+      postMessage: (m: any) => sent.push(m),
+      resize: (w: number, h: number) => sizes.push([w, h]),
+    },
     showUI: (html: string) => {
       channel = html;
     },
@@ -50,7 +54,7 @@ function harness(
   });
   const receive = figma.ui.onmessage;
   figma.ui.onmessage = (message: object) => receive({ ...message, channel });
-  return { figma, sent, events, pageEvents, receive };
+  return { figma, sent, events, pageEvents, receive, sizes };
 }
 test("controller defaults to English and exports current selected frames in requested order", async () => {
   const h = harness();
@@ -115,4 +119,19 @@ test("controller ignores messages from another plugin run", async () => {
   assert.ok(
     h.sent.every((m) => typeof m.channel === "string" && m.channel.length > 10),
   );
+});
+
+test("window resizes to content with fixed width and safe height bounds", async () => {
+  const h = harness();
+  for (const height of [612.2, 420, 20, 2000])
+    await h.figma.ui.onmessage({ type: "resize", height });
+  assert.deepEqual(h.sizes, [
+    [440, 613],
+    [440, 420],
+    [440, 180],
+    [440, 840],
+  ]);
+  for (const height of [NaN, Infinity, -1, 0, "600", null])
+    await h.figma.ui.onmessage({ type: "resize", height });
+  assert.equal(h.sizes.length, 4);
 });

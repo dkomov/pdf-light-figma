@@ -4,7 +4,7 @@
 const channel = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
 figma.showUI(__html__.replace("__PDF_LIGHT_CHANNEL__", channel), {
   width: 440,
-  height: 840,
+  height: 560,
   themeColors: true,
   title: "PDF Light",
 });
@@ -64,7 +64,15 @@ figma.ui.onmessage = async (message: unknown) => {
   if (!message || typeof message !== "object") return;
   const m = message as Record<string, unknown>;
   if (m.channel !== channel) return;
-  if (m.type === "ready") {
+  if (m.type === "resize") {
+    if (
+      typeof m.height !== "number" ||
+      !Number.isFinite(m.height) ||
+      m.height <= 0
+    )
+      return;
+    figma.ui.resize(440, Math.max(180, Math.min(840, Math.ceil(m.height))));
+  } else if (m.type === "ready") {
     let locale = "en";
     try {
       locale = (await figma.clientStorage.getAsync("locale")) || "en";
