@@ -24,6 +24,7 @@ function selection() {
   send({
     type: "selection",
     revision,
+    pageName: figma.currentPage.name,
     frames: selected().map((n) => ({
       id: n.id,
       name: n.name,

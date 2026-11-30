@@ -25,6 +25,8 @@ let locale: Locale = "en",
   revision = 0,
   settings: Settings = { ppi: 144, digits: null, merge: true },
   title = "PDF Light",
+  pageName = "",
+  customTitle = false,
   menu = false,
   busy = false,
   hostBusy = false,
@@ -73,10 +75,17 @@ function invalidate() {
   progress = 0;
   status = "";
 }
+function updateTitle() {
+  if (customTitle) return;
+  title = filename(
+    [pageName, frames[0]?.name].filter(Boolean).join(" - "),
+  ).slice(0, -4);
+}
 function move(from: number, to: number) {
   if (busy || hostBusy || to < 0 || to >= frames.length) return;
   const f = frames.splice(from, 1)[0];
   frames.splice(to, 0, f);
+  updateTitle();
   invalidate();
   render();
 }
@@ -151,6 +160,8 @@ function render() {
     .querySelector<HTMLInputElement>("#filename")
     ?.addEventListener("input", (e) => {
       title = (e.target as HTMLInputElement).value;
+      customTitle = !!title.trim();
+      updateTitle();
     });
   root
     .querySelector<HTMLButtonElement>("#merge")
@@ -291,6 +302,7 @@ window.addEventListener("message", (event) => {
     const old = frames;
     invalidate();
     revision = m.revision;
+    pageName = typeof m.pageName === "string" ? m.pageName : "";
     const next = m.frames as Frame[];
     frames = [
       ...old
@@ -298,6 +310,7 @@ window.addEventListener("message", (event) => {
         .map((f) => next.find((n) => n.id === f.id)!),
       ...next.filter((n) => !old.some((f) => f.id === n.id)),
     ];
+    updateTitle();
     for (const url of thumbs.values()) URL.revokeObjectURL(url);
     thumbs.clear();
     render();

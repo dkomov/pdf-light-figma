@@ -2,6 +2,12 @@
 
 Changes follow the spirit of Keep a Changelog. Versions follow Semantic Versioning; 0.x releases are previews.
 
+## 0.1.6 — 2026-11-30
+
+### Changed
+
+- Download names now default to `Page name - First frame name` for PDFs and ZIPs. Automatic names follow frame reordering and selection changes; manually entered names are preserved.
+
 ## 0.1.5 — 2026-11-30
 
 ### Fixed

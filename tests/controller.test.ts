@@ -25,6 +25,7 @@ function harness(
     exportAsync,
   };
   const page = {
+    name: "White papers",
     selection: [node],
     on: (t: string, f: Function) => (pageEvents[t] = f),
     off: () => {},
