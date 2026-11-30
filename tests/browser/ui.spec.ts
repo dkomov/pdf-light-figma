@@ -23,7 +23,11 @@ async function send(page: any, m: unknown) {
     (m: unknown) =>
       window.postMessage(
         {
-          pluginMessage: { ...(m as object), channel: "__PDF_LIGHT_CHANNEL__" },
+          pluginMessage: {
+            pageName: "White papers",
+            ...(m as object),
+            channel: "__PDF_LIGHT_CHANNEL__",
+          },
         },
         "*",
       ),
