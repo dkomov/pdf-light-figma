@@ -1,5 +1,8 @@
 /// <reference types="@figma/plugin-typings" />
-figma.showUI(__html__, {
+// Figma can relay UI messages through nested sandbox frames. Bind both directions
+// to this run instead of relying on the browser MessageEvent.source identity.
+const channel = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+figma.showUI(__html__.replace("__PDF_LIGHT_CHANNEL__", channel), {
   width: 440,
   height: 840,
   themeColors: true,
@@ -8,7 +11,8 @@ figma.showUI(__html__, {
 let revision = 0,
   exporting = false,
   cancelled = false;
-const send = (message: unknown) => figma.ui.postMessage(message);
+const send = (message: Record<string, unknown>) =>
+  figma.ui.postMessage({ ...message, channel });
 function selected() {
   return figma.currentPage.selection.filter(
     (n): n is FrameNode => n.type === "FRAME",
@@ -59,6 +63,7 @@ figma.on("close", () => {
 figma.ui.onmessage = async (message: unknown) => {
   if (!message || typeof message !== "object") return;
   const m = message as Record<string, unknown>;
+  if (m.channel !== channel) return;
   if (m.type === "ready") {
     let locale = "en";
     try {

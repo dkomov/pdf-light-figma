@@ -12,6 +12,7 @@ function harness(
     new Uint8Array([1, 2, 3]),
 ) {
   const sent: any[] = [];
+  let channel = "";
   const events: Record<string, Function> = {};
   const pageEvents: Record<string, Function> = {};
   const node = {
@@ -30,7 +31,9 @@ function harness(
   const figma: any = {
     currentPage: page,
     ui: { postMessage: (m: any) => sent.push(m) },
-    showUI: () => {},
+    showUI: (html: string) => {
+      channel = html;
+    },
     on: (t: string, f: Function) => (events[t] = f),
     clientStorage: {
       getAsync: async () => undefined,
@@ -41,11 +44,13 @@ function harness(
   };
   runInNewContext(code, {
     figma,
-    __html__: "",
+    __html__: "__PDF_LIGHT_CHANNEL__",
     setTimeout: () => 1,
     clearTimeout: () => {},
   });
-  return { figma, sent, events, pageEvents };
+  const receive = figma.ui.onmessage;
+  figma.ui.onmessage = (message: object) => receive({ ...message, channel });
+  return { figma, sent, events, pageEvents, receive };
 }
 test("controller defaults to English and exports current selected frames in requested order", async () => {
   const h = harness();
@@ -99,4 +104,15 @@ test("a changed document discards an in-flight native export", async () => {
   assert.equal(h.sent.filter((m) => m.type === "pdf").length, 0);
   assert.equal(h.sent.find((m) => m.type === "error").code, "changed");
   assert.equal(h.sent[h.sent.length - 1].type, "idle");
+});
+
+test("controller ignores messages from another plugin run", async () => {
+  const h = harness();
+  await h.receive({ type: "ready", channel: "wrong-run" });
+  assert.equal(h.sent.length, 0);
+  await h.figma.ui.onmessage({ type: "ready" });
+  assert.ok(h.sent.length > 0);
+  assert.ok(
+    h.sent.every((m) => typeof m.channel === "string" && m.channel.length > 10),
+  );
 });
