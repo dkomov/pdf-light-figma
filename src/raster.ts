@@ -39,16 +39,25 @@ export const rasterize: Rasterize = async (input) => {
   target.imageSmoothingQuality = "high";
   target.drawImage(source, 0, 0, out.width, out.height);
   source.width = source.height = 1;
+  let outputAlpha: Uint8Array | undefined;
   if (input.alpha) {
-    const pixels = target.getImageData(0, 0, out.width, out.height).data;
+    const imageData = target.getImageData(0, 0, out.width, out.height);
+    const pixels = imageData.data;
     const rgb = new Uint8Array(out.width * out.height * 3),
       alpha = new Uint8Array(out.width * out.height);
     for (let i = 0; i < alpha.length; i++) {
       rgb.set(pixels.subarray(i * 4, i * 4 + 3), i * 3);
       alpha[i] = pixels[i * 4 + 3];
     }
-    out.width = out.height = 1;
-    return { data: rgb, alpha, encoding: "rgb" };
+    if (input.encoding !== "jpeg") {
+      out.width = out.height = 1;
+      return { data: rgb, alpha, encoding: "rgb" };
+    }
+    // Preserve a separate alpha mask while keeping already-lossy JPEG color
+    // data as JPEG. Encoding a transparent canvas directly would flatten it.
+    outputAlpha = alpha;
+    for (let i = 0; i < alpha.length; i++) pixels[i * 4 + 3] = 255;
+    target.putImageData(imageData, 0, 0);
   }
   const blob = await new Promise<Blob>((resolve, reject) =>
     out.toBlob(
@@ -58,5 +67,9 @@ export const rasterize: Rasterize = async (input) => {
     ),
   );
   out.width = out.height = 1;
-  return { data: new Uint8Array(await blob.arrayBuffer()), encoding: "jpeg" };
+  return {
+    data: new Uint8Array(await blob.arrayBuffer()),
+    encoding: "jpeg",
+    alpha: outputAlpha,
+  };
 };

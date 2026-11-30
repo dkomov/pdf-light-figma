@@ -25,3 +25,11 @@ The automated browser and simulated-controller checks do not replace this checkl
 - [ ] Confirm no outgoing requests and no upload prompts. Open the optional donation link only deliberately.
 
 Report bugs with Figma version, operating system, selected settings, and a minimal non-confidential reproduction. Do not post private client PDFs in public issues.
+
+## Raster regression verification (0.1.5)
+
+Automated tests cover singleton filter arrays at 288/144/72 ppi, vector-only gradients and masks alongside images, images shared with mask/pattern/annotation appearances, unknown ICC profiles, and the complete UI export path for JPEG images with alpha at all three resolutions.
+
+A local two-page Figma export was also inspected without publishing its content. The previous engine skipped both color images at every setting. The corrected engine retained them at 288 ppi when downsampling was unnecessary or increased encoded size; at 144 and 72 ppi it resized both images and their masks. The large image changed from 2048 × 1116 to 1584 × 864 and 792 × 432 respectively. Approximate file sizes with Original vector paths were 1.75, 1.73, and 1.63 MB. Poppler renders of both pages differed only inside the two raster-image bounds; page layout, vector content and text outside those bounds were unchanged. No private document content is included in the repository or release.
+
+These checks exercise the bundled optimizer on native Figma-exported PDFs. They do not replace the remaining interactive Figma export acceptance checklist.

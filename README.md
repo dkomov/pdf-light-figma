@@ -4,7 +4,7 @@
 
 Export selected Figma frames as smaller PDFs, with control over image resolution and vector precision. A small, local-first, open-source companion to [PDF Light for macOS](https://github.com/dkomov/pdf-light).
 
-**Developer preview · v0.1.4 · MIT.** The PDF engine and browser interface are tested automatically. Selection loading has been verified in Figma desktop; the complete export acceptance checklist remains in progress before a stable release. It is not yet listed in Figma Community.
+**Developer preview · v0.1.5 · MIT.** The PDF engine and browser interface are tested automatically. Selection loading has been verified in Figma desktop; the complete export acceptance checklist remains in progress before a stable release. It is not yet listed in Figma Community.
 
 <p><img src="docs/ui-light.png" alt="PDF Light export settings in light mode" width="360"> <img src="docs/ui-dark.png" alt="PDF Light export settings in dark mode" width="360"></p>
 
@@ -21,7 +21,7 @@ Export selected Figma frames as smaller PDFs, with control over image resolution
 
 ## Install the preview
 
-1. Download `pdf-light-figma-0.1.4.zip` from [Releases](https://github.com/dkomov/pdf-light-figma/releases) and extract it.
+1. Download `pdf-light-figma-0.1.5.zip` from [Releases](https://github.com/dkomov/pdf-light-figma/releases) and extract it.
 2. Open a design file in **Figma desktop**.
 3. Choose **Plugins → Development → Import plugin from manifest…**, then select the extracted `manifest.json`.
 4. Run **PDF Light** from the Development menu and select frames.
@@ -47,9 +47,11 @@ npm run package
 
 ## Quality and limits
 
+The ppi setting limits raster resolution; it does not force every image to change. Images already below the selected resolution stay unchanged, and a larger replacement is rejected. Text and vector paths are unaffected by the ppi setting.
+
 Image compression and path rounding can change appearance. Inspect important work before sending it out. There is no promised compression ratio and no target-size guarantee.
 
-The engine handles 8-bit DeviceRGB/DeviceGray images with supported stream encodings and simple grayscale transparency masks. CMYK, ICC/indexed colors, predictor-encoded images, inline images, complex masks, and uncertain resource usage are retained conservatively. A message explains when some images were kept. Some documents will therefore shrink mainly through vector and PDF stream optimization.
+The engine handles 8-bit DeviceRGB/DeviceGray images and Figma's recognized sRGB ICC profile, including single-element filter arrays and simple grayscale transparency masks. Unknown ICC profiles, CMYK/indexed colors, predictor-encoded images, inline images, and uncertain resource usage are retained conservatively. Images shared with mask, pattern, or annotation appearances are protected; unrelated images can still shrink. A message explains when some images were kept. Some documents will therefore shrink mainly through vector and PDF stream optimization.
 
 Text follows Figma's native PDF export: this plugin does not deliberately outline or rasterize it. It cannot restore searchable text if Figma already exported outlines. The `0.001` option is labeled Original and preserves path operands without rounding; its label does not imply that Figma's original precision was exactly three decimal places.
 

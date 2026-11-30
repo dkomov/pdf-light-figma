@@ -53,6 +53,43 @@ function label(d: PDFDict, k: string) {
   const v = d.lookup(name(k));
   return v instanceof PDFName ? v.decodeText() : "";
 }
+// Figma can encode a single filter as either a name or a one-element array.
+function imageFilter(d: PDFDict) {
+  const value = d.lookup(name("Filter"));
+  const filter =
+    value instanceof PDFArray && value.size() === 1 ? value.lookup(0) : value;
+  return filter instanceof PDFName ? filter.decodeText() : "";
+}
+// Exact fingerprint of the standard HP sRGB IEC61966-2.1 profile emitted by Figma.
+// Do not infer sRGB from a profile description or its RGB channel count.
+const srgbProfiles = new Set([
+  "2b3aa1645779a9e634744faf9b01e9102b0c9b88fd6deced7934df86b949af7e",
+]);
+async function imageColorSpace(d: PDFDict) {
+  const cs = d.lookup(name("ColorSpace"));
+  if (cs instanceof PDFName) return cs.decodeText();
+  if (
+    !(cs instanceof PDFArray) ||
+    cs.size() !== 2 ||
+    cs.lookup(0)?.toString() !== "/ICCBased"
+  )
+    return "";
+  const profile = cs.lookup(1);
+  if (
+    !(profile instanceof PDFRawStream) ||
+    numeric(profile.dict, "N") !== 3 ||
+    !globalThis.crypto?.subtle
+  )
+    return "";
+  const data = decoded(profile);
+  const digest = new Uint8Array(
+    await crypto.subtle.digest("SHA-256", new Uint8Array(data)),
+  );
+  const hash = Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join(
+    "",
+  );
+  return srgbProfiles.has(hash) ? "DeviceRGB" : "";
+}
 function decoded(s: PDFRawStream) {
   return decodePDFRawStream(s).decode();
 }
@@ -71,6 +108,23 @@ export async function optimizePdf(
   const doc = await PDFDocument.load(input, { updateMetadata: false });
   const uses = new Map<PDFRawStream, { w: number; h: number }>();
   const streams = new Set<PDFRawStream>();
+  const protectedImages = new Set<PDFRawStream>();
+  // An appearance may share an image with normal page content. Retain every
+  // image reachable from an unmeasured appearance, without disabling unrelated images.
+  function protect(value: unknown, seen = new Set<unknown>()) {
+    if (value instanceof PDFRef) value = doc.context.lookup(value);
+    if (!value || seen.has(value)) return;
+    seen.add(value);
+    if (value instanceof PDFRawStream) {
+      if (label(value.dict, "Subtype") === "Image") protectedImages.add(value);
+      protect(value.dict, seen);
+    } else if (value instanceof PDFDict) {
+      for (const [key, child] of value.entries())
+        if (!["Parent", "P"].includes(key.decodeText())) protect(child, seen);
+    } else if (value instanceof PDFArray) {
+      for (const child of value.asArray()) protect(child, seen);
+    }
+  }
   const formScales = new Map<PDFRawStream, number>();
   let safe = true,
     skipped = 0,
@@ -156,21 +210,44 @@ export async function optimizePdf(
           }
         }
       }
-      // Pattern/soft-mask appearances may reuse images at other scales: keep raster bytes in these documents.
-      else if (op === "gs" || op === "scn" || op === "SCN") {
-        if (op === "gs") {
-          const gs = res?.lookup(name("ExtGState"));
-          const state =
-            gs instanceof PDFDict && args[0]
-              ? gs.lookup(name(args[0].raw.slice(1)))
+      // Shading patterns contain no image painting operators. For tiling
+      // patterns and soft masks, retain only images reachable from their resources.
+      else if (op === "gs") {
+        const gs = res?.lookup(name("ExtGState"));
+        const state =
+          gs instanceof PDFDict && args[0]
+            ? gs.lookup(name(args[0].raw.slice(1)))
+            : undefined;
+        if (!(state instanceof PDFDict)) {
+          safe = false;
+          continue;
+        }
+        const mask = state.lookup(name("SMask"));
+        if (mask instanceof PDFDict) protect(mask);
+        else if (mask && mask.toString() !== "/None") safe = false;
+      } else if (op === "scn" || op === "SCN") {
+        for (const arg of args.filter((a) => a.kind === "name")) {
+          const patterns = res?.lookup(name("Pattern"));
+          const pattern =
+            patterns instanceof PDFDict
+              ? patterns.lookup(
+                  PDFName.of(
+                    arg.raw
+                      .slice(1)
+                      .replace(/#([0-9a-f]{2})/gi, (_, h) =>
+                        String.fromCharCode(parseInt(h, 16)),
+                      ),
+                  ),
+                )
               : undefined;
-          if (
-            state instanceof PDFDict &&
-            state.has(name("SMask")) &&
-            label(state, "SMask") !== "None"
+          if (pattern instanceof PDFRawStream) protect(pattern);
+          else if (
+            pattern instanceof PDFDict &&
+            numeric(pattern, "PatternType") === 2
           )
-            safe = false;
-        } else if (args.some((a) => a.kind === "name")) safe = false;
+            protect(pattern);
+          else safe = false;
+        }
       }
     }
     if (stack.length) safe = false;
@@ -181,7 +258,7 @@ export async function optimizePdf(
     if (annots instanceof PDFArray)
       for (const a of annots.asArray()) {
         const ad = doc.context.lookup(a);
-        if (ad instanceof PDFDict && ad.has(name("AP"))) safe = false;
+        if (ad instanceof PDFDict) protect(ad.lookup(name("AP")));
       }
     const contents = page.node.Contents();
     const parts =
@@ -215,6 +292,7 @@ export async function optimizePdf(
       const target = targetSize(w, h, use.w, use.h, settings.ppi);
       if (!w || !h || (target.width >= w && target.height >= h)) continue;
       if (
+        protectedImages.has(s) ||
         w * h > 32_000_000 ||
         !refs.has(s) ||
         numeric(s.dict, "BitsPerComponent") !== 8 ||
@@ -225,8 +303,13 @@ export async function optimizePdf(
         skipped++;
         continue;
       }
-      const cs = label(s.dict, "ColorSpace");
-      const filter = label(s.dict, "Filter");
+      let cs = "";
+      try {
+        cs = await imageColorSpace(s.dict);
+      } catch {
+        /* Retain malformed profiles. */
+      }
+      const filter = imageFilter(s.dict);
       if (cs !== "DeviceRGB" && cs !== "DeviceGray") {
         skipped++;
         continue;
@@ -305,6 +388,11 @@ export async function optimizePdf(
           out.encoding === "jpeg"
             ? doc.context.stream(out.data, { ...dict, Filter: "DCTDecode" })
             : doc.context.flateStream(out.data, dict);
+        if (cs === "DeviceRGB")
+          replacement.dict.set(
+            name("ColorSpace"),
+            s.dict.get(name("ColorSpace"))!,
+          );
         if (
           replacement.contents.length + (newMask?.contents.length || 0) >=
           s.contents.length +
