@@ -16,6 +16,7 @@ export async function fixture({
   alpha = false,
   twice = false,
   unsupported = false,
+  jpeg = undefined as Uint8Array | undefined,
 } = {}) {
   const doc = await PDFDocument.create();
   const page = doc.addPage([360, 300]);
@@ -48,7 +49,11 @@ export async function fixture({
       }),
     );
   }
-  const image = doc.context.register(doc.context.flateStream(data, dict));
+  const image = doc.context.register(
+    jpeg
+      ? doc.context.stream(jpeg, { ...dict, Filter: ["DCTDecode"] })
+      : doc.context.flateStream(data, dict),
+  );
   const key = page.node.newXObject("Photo", image);
   page.pushOperators(
     pushGraphicsState(),

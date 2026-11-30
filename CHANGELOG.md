@@ -2,6 +2,15 @@
 
 Changes follow the spirit of Keep a Changelog. Versions follow Semantic Versioning; 0.x releases are previews.
 
+## 0.1.5 — 2026-11-30
+
+### Fixed
+
+- Raster resolution settings now handle Figma's single-filter arrays and its recognized sRGB ICC profile, retaining the original profile in the output.
+- Vector gradients and soft masks no longer disable every image in the document. Images shared with unmeasured mask, pattern, or annotation appearances remain protected.
+- Downsampled JPEG images with transparency retain JPEG color data and a separate alpha mask instead of growing into lossless RGB and being rejected as larger.
+- Added regression coverage for all three resolutions, transparent JPEGs, shared appearance images, and unknown ICC profiles.
+
 ## 0.1.4 — 2026-11-30
 
 ### Changed

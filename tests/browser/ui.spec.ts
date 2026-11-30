@@ -309,3 +309,77 @@ test("window follows content height when frames are added and removed", async ({
     .toBe(true);
   await expect(page.locator("header,#close")).toHaveCount(0);
 });
+
+test("JPEG images with transparency shrink at all three PPI levels", async ({
+  page,
+}) => {
+  await boot(page);
+  const jpeg = await page.evaluate(async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 900;
+    canvas.height = 600;
+    const context = canvas.getContext("2d")!;
+    const pixels = context.createImageData(900, 600);
+    let seed = 923;
+    for (let i = 0; i < pixels.data.length; i += 4) {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      pixels.data[i] = 80 + (seed >>> 26);
+      pixels.data[i + 1] = 60 + (seed >>> 26);
+      pixels.data[i + 2] = 150 + (seed >>> 26);
+      pixels.data[i + 3] = 255;
+    }
+    context.putImageData(pixels, 0, 0);
+    const blob = await new Promise<Blob>((resolve) =>
+      canvas.toBlob((b) => resolve(b!), "image/jpeg", 0.98),
+    );
+    return Array.from(new Uint8Array(await blob.arrayBuffer()));
+  });
+  const input = await fixture({ alpha: true, jpeg: new Uint8Array(jpeg) });
+  await send(page, {
+    type: "selection",
+    revision: 1,
+    frames: frames.slice(0, 1),
+  });
+  const sizes: number[] = [];
+  for (const ppi of [288, 144, 72]) {
+    await page.locator(`[data-group=ppi][data-value="${ppi}"]`).click();
+    await page.evaluate(() => {
+      (window as any).requests = [];
+    });
+    await page.locator("#export").click();
+    await page.waitForFunction(() =>
+      (window as any).requests.some((r: any) => r.type === "export"),
+    );
+    const request = await page.evaluate(
+      () =>
+        (window as any).requests.findLast((r: any) => r.type === "export")
+          .request,
+    );
+    await send(page, {
+      type: "pdf",
+      request,
+      revision: 1,
+      index: 0,
+      total: 1,
+      name: "Photo",
+      data: Array.from(input),
+    });
+    await send(page, { type: "exported", request, revision: 1 });
+    await send(page, { type: "idle", request });
+    await expect(page.locator("#export")).toHaveText("Download PDF");
+    await page.locator("#export").click();
+    const download = page.waitForEvent("download");
+    await send(page, { type: "validated", request, revision: 1 });
+    const output = new Uint8Array(
+      await readFile((await (await download).path())!),
+    );
+    const images = await imageSizes(output);
+    expect(images).toHaveLength(2);
+    expect(
+      images.every((i) => i.width === ppi * 2.5 && i.height === (ppi * 5) / 3),
+    ).toBe(true);
+    expect(images.some((i) => i.mask)).toBe(true);
+    expect(output.length).toBeLessThan(sizes[sizes.length - 1] ?? input.length);
+    sizes.push(output.length);
+  }
+});
