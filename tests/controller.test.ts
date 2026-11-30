@@ -1,0 +1,102 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+import { transformSync } from "esbuild";
+const code = transformSync(readFileSync("src/code.ts", "utf8"), {
+  loader: "ts",
+  target: "es2017",
+}).code;
+function harness(
+  exportAsync: () => Promise<Uint8Array> = async () =>
+    new Uint8Array([1, 2, 3]),
+) {
+  const sent: any[] = [];
+  const events: Record<string, Function> = {};
+  const pageEvents: Record<string, Function> = {};
+  const node = {
+    id: "1",
+    name: "Cover",
+    type: "FRAME",
+    width: 100,
+    height: 200,
+    exportAsync,
+  };
+  const page = {
+    selection: [node],
+    on: (t: string, f: Function) => (pageEvents[t] = f),
+    off: () => {},
+  };
+  const figma: any = {
+    currentPage: page,
+    ui: { postMessage: (m: any) => sent.push(m) },
+    showUI: () => {},
+    on: (t: string, f: Function) => (events[t] = f),
+    clientStorage: {
+      getAsync: async () => undefined,
+      setAsync: async () => {},
+    },
+    closePlugin: () => {},
+    openExternal: () => {},
+  };
+  runInNewContext(code, {
+    figma,
+    __html__: "",
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+  });
+  return { figma, sent, events, pageEvents };
+}
+test("controller defaults to English and exports current selected frames in requested order", async () => {
+  const h = harness();
+  await h.figma.ui.onmessage({ type: "ready" });
+  assert.equal(h.sent[0].locale, "en");
+  const revision = h.sent[1].revision;
+  await h.figma.ui.onmessage({
+    type: "export",
+    ids: ["1"],
+    request: 7,
+    revision,
+  });
+  assert.deepEqual(
+    h.sent.filter((m) => m.type === "pdf").map((m) => [m.request, m.name]),
+    [[7, "Cover"]],
+  );
+  assert.equal(h.sent[h.sent.length - 1].type, "idle");
+});
+test("controller rejects stale revisions and unselected frames", async () => {
+  const h = harness();
+  await h.figma.ui.onmessage({ type: "ready" });
+  await h.figma.ui.onmessage({
+    type: "export",
+    ids: ["1"],
+    request: 1,
+    revision: 0,
+  });
+  assert.equal(h.sent[h.sent.length - 1].code, "changed");
+  await h.figma.ui.onmessage({
+    type: "export",
+    ids: ["other"],
+    request: 2,
+    revision: 1,
+  });
+  assert.equal(h.sent[h.sent.length - 1].code, "selectionError");
+  assert.equal(h.sent.filter((m) => m.type === "pdf").length, 0);
+});
+test("a changed document discards an in-flight native export", async () => {
+  let finish!: (x: Uint8Array) => void;
+  const h = harness(() => new Promise<Uint8Array>((r) => (finish = r)));
+  await h.figma.ui.onmessage({ type: "ready" });
+  const pending = h.figma.ui.onmessage({
+    type: "export",
+    ids: ["1"],
+    request: 1,
+    revision: 1,
+  });
+  h.pageEvents.nodechange();
+  finish(new Uint8Array([1]));
+  await pending;
+  assert.equal(h.sent.filter((m) => m.type === "pdf").length, 0);
+  assert.equal(h.sent.find((m) => m.type === "error").code, "changed");
+  assert.equal(h.sent[h.sent.length - 1].type, "idle");
+});

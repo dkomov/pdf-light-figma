@@ -1,0 +1,46 @@
+# Architecture
+
+## Runtime boundaries
+
+`src/code.ts` runs in Figma's plugin sandbox. It reads selection and exports each selected FRAME using `exportAsync({ format: 'PDF', contentsOnly: true, colorProfile: 'SRGB' })`. It never edits, clones, deletes, or inserts document nodes. Current-page `nodechange`, `selectionchange`, and `currentpagechange` events increment a revision and invalidate the UI's cached result. PNG thumbnails are read-only exports, limited to the first 40 frames.
+
+`src/ui.ts` runs in Figma's iframe. It owns order, language, settings, progress, cancellation, optimized bytes, and download links. It accepts messages only from its parent. Frame names are escaped before rendering. The controller validates the requested IDs against the current selection and rejects duplicates, stale revisions, empty selections, and selections over 100 frames. Download requires a fresh revision acknowledgement.
+
+`src/pdf.ts` uses pdf-lib to inspect, transform, merge, and serialize PDFs. `src/raster.ts` uses the browser's Canvas API to resample pixels. `fflate` creates ZIP archives when merge is disabled. Everything is bundled into the iframe, including design icons. No network requests are needed at runtime.
+
+## PDF pipeline
+
+1. Export one native PDF per selected frame, in requested order. Abort subsequent exports if the document revision changes.
+2. Parse page content streams and follow nested Form XObjects. Track `q`, `Q`, `cm`, image `Do` operations, and form matrices to compute image placement in PDF points.
+3. For each shared image, retain the largest usage in each axis. Compute `max(display_width × ppi / 72 / pixels_width, display_height × ppi / 72 / pixels_height)`, capped at 1. Round output dimensions upward.
+4. Decode supported 8-bit RGB/gray streams. Downsample using high-quality Canvas interpolation. Opaque results use JPEG quality 0.88. Transparent results use Flate-compressed RGB with a separately resampled grayscale alpha mask, avoiding a white background.
+5. Keep the old image if its replacement and mask are not smaller. Unsupported images stay intact. If usage analysis is uncertain, raster optimization is disabled for that document rather than guessing scale.
+6. Round only path construction operands (`m`, `l`, `c`, `v`, `y`, `re`). Text strings, text positioning, colors, widths, matrices and other operands remain unchanged. Original mode bypasses rounding. Additional digits are retained under large transforms.
+7. Recompress changed content streams. Copy reachable pages/resources to a fresh PDF, removing superseded objects. Keep the input PDF when the optimized per-frame result is larger.
+8. Combine pages, or package distinct, sanitized filenames into a ZIP. Display the size of these exact prepared download bytes.
+
+PDF stream decoding uses pdf-lib's exported low-level API. Predictor parameters are deliberately not treated as plain Flate image bytes. ICC, indexed and CMYK color conversions are not attempted. Complex soft masks, patterns, annotation appearance streams, cyclic forms, malformed content and inline images trigger conservative retention where usage cannot be established.
+
+## Cancellation and consistency
+
+The host's native export promise cannot be cancelled; the result is discarded if cancelled or stale. Browser work checks `AbortSignal` between operations and images. A large synchronous parse or ZIP step can delay cancellation. Results from old request IDs are ignored. Settings changes invalidate the result. Changes elsewhere on the current page also invalidate it conservatively.
+
+A browser-based preview is not proof of integration with Figma. Controller contract tests use a simulated Figma host; the release checklist separately requires native desktop import, selection, theme, PDF download and ZIP checks.
+
+## Localization and assets
+
+`src/locales.json` is the single translation catalog. Count-based labels use placeholders instead of English plural rules. Tests enforce key and placeholder parity. English is the initial locale; valid explicit choices are saved in `figma.clientStorage`.
+
+Names of frames and output files are user content and are never translated. The theme follows Figma through `themeColors: true` and the `figma-dark` class. Design icons are local SVG assets exported from the approved PDF Light mockup. Previews are real frame thumbnails when available; the small placeholder page is used while they load.
+
+## Build and dependencies
+
+TypeScript, vanilla DOM/CSS, esbuild, pdf-lib, fflate. No framework runtime, external font requests, or service process. npm's lockfile pins transitive versions. CI runs type checking, PDF/controller tests, browser checks, formatting, build, and package generation. Runtime dependency notices ship with the archive.
+
+## Future work
+
+- Complete native Figma acceptance testing and publish to Community with an assigned plugin ID.
+- Support PNG predictors and additional color spaces with visual regression coverage.
+- Add a PDF render comparison and adjustable visual-error budget before stronger optimization.
+- Explore worker-based processing for very large documents and better cancellation responsiveness.
+- Add thumbnails for larger selections incrementally.

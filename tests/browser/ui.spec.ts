@@ -1,0 +1,197 @@
+import { test, expect } from "@playwright/test";
+import { readFile, writeFile } from "node:fs/promises";
+import { fixture, imageSizes } from "../fixtures";
+import catalog from "../../src/locales.json" with { type: "json" };
+const frames = [
+  { id: "1", name: "01 — Cover", width: 794, height: 1123 },
+  { id: "2", name: "02 — Key findings", width: 794, height: 1123 },
+  { id: "3", name: "03 — Recommendations", width: 794, height: 1123 },
+];
+async function boot(page: any) {
+  const html = await readFile("dist/ui.html", "utf8");
+  await page.setContent(html);
+  await page.evaluate(() => {
+    (window as any).requests = [];
+    window.addEventListener("message", (e) => {
+      if (e.data?.pluginMessage)
+        (window as any).requests.push(e.data.pluginMessage);
+    });
+  });
+}
+async function send(page: any, m: unknown) {
+  await page.evaluate(
+    (m: unknown) => window.postMessage({ pluginMessage: m }, "*"),
+    m,
+  );
+}
+test("all languages, dark mode, empty state and keyboard language switching", async ({
+  page,
+}) => {
+  await boot(page);
+  await expect(page.locator("#export")).toBeDisabled();
+  await page.locator("#language").click();
+  await page.getByRole("option", { name: "Русский RU" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "ru");
+  await send(page, { type: "selection", revision: 1, frames });
+  for (const lang of Object.keys(catalog.locales)) {
+    await send(page, { type: "locale", locale: lang });
+    await expect(page.locator("html")).toHaveAttribute("lang", lang);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(440);
+    expect(
+      await page
+        .locator(".option")
+        .evaluateAll((nodes) =>
+          nodes.every((n) => n.scrollWidth <= n.clientWidth + 2),
+        ),
+    ).toBe(true);
+  }
+  await send(page, { type: "locale", locale: "en" });
+  await page.screenshot({ path: "docs/ui-light.png", fullPage: true });
+  await page.locator("html").evaluate((el) => el.classList.add("figma-dark"));
+  await page.screenshot({ path: "docs/ui-dark.png", fullPage: true });
+  await page.locator("#language").click();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("html")).toHaveAttribute("lang", "ru");
+});
+test("reorder, real PDF compression, cached download, and invalidation", async ({
+  page,
+}) => {
+  await boot(page);
+  await send(page, {
+    type: "selection",
+    revision: 1,
+    frames: frames.slice(0, 1),
+  });
+  await page.locator('[data-group=ppi][data-value="72"]').click();
+  await page.locator("#export").click();
+  await page.waitForFunction(() =>
+    (window as any).requests.some((r: any) => r.type === "export"),
+  );
+  const request = await page.evaluate(
+    () =>
+      (window as any).requests.findLast((r: any) => r.type === "export")
+        .request,
+  );
+  const input = await fixture({ alpha: true });
+  await send(page, {
+    type: "pdf",
+    request,
+    revision: 1,
+    index: 0,
+    total: 1,
+    name: "Cover",
+    data: Array.from(input),
+  });
+  await send(page, { type: "exported", request, revision: 1 });
+  await send(page, { type: "idle", request });
+  await expect(page.locator("#export")).toHaveText("Download PDF", {
+    timeout: 30000,
+  });
+  await page.locator("#export").click();
+  const dl = page.waitForEvent("download");
+  await send(page, { type: "validated", request, revision: 1 });
+  const download = await dl;
+  const path = await download.path();
+  const output = new Uint8Array(await readFile(path!));
+  expect(output.length).toBeLessThan(input.length);
+  expect(
+    (await imageSizes(output)).filter((i) => i.width === 180),
+  ).toHaveLength(2);
+  await writeFile("test-results/source.pdf", input);
+  await writeFile("test-results/optimized.pdf", output);
+  await send(page, { type: "selection", revision: 2, frames });
+  await expect(page.locator("#export")).toHaveText("Export PDF");
+  await page
+    .getByRole("button", { name: "Move down: 01 — Cover", exact: true })
+    .click();
+  await expect(page.locator(".frame-name").first()).toHaveText(
+    "02 — Key findings",
+  );
+});
+test("stale results and cancellation cannot become downloadable", async ({
+  page,
+}) => {
+  await boot(page);
+  await send(page, { type: "selection", revision: 1, frames });
+  await page.locator("#calculate").click();
+  await page.waitForFunction(() =>
+    (window as any).requests.some((r: any) => r.type === "export"),
+  );
+  const request = await page.evaluate(
+    () =>
+      (window as any).requests.findLast((r: any) => r.type === "export")
+        .request,
+  );
+  await page.locator("#cancel").click();
+  await send(page, { type: "exported", request, revision: 1 });
+  await send(page, { type: "idle", request });
+  await expect(page.locator("#export")).toHaveText("Export PDF");
+  await expect(page.locator(".status")).toHaveText("Cancelled");
+});
+
+test("separate export produces a valid ZIP with unique filenames", async ({
+  page,
+}) => {
+  await boot(page);
+  await send(page, {
+    type: "selection",
+    revision: 1,
+    frames: frames.slice(0, 2),
+  });
+  await page.locator("#merge").click();
+  await page.locator("#export").click();
+  await page.waitForFunction(() =>
+    (window as any).requests.some((r: any) => r.type === "export"),
+  );
+  const request = await page.evaluate(
+    () =>
+      (window as any).requests.findLast((r: any) => r.type === "export")
+        .request,
+  );
+  const input = await fixture({ width: 90, height: 60 });
+  for (let i = 0; i < 2; i++)
+    await send(page, {
+      type: "pdf",
+      request,
+      revision: 1,
+      index: i,
+      total: 2,
+      name: "Same name",
+      data: Array.from(input),
+    });
+  await send(page, { type: "exported", request, revision: 1 });
+  await send(page, { type: "idle", request });
+  await expect(page.locator("#export")).toHaveText("Download ZIP");
+  await page.locator("#export").click();
+  const dl = page.waitForEvent("download");
+  await send(page, { type: "validated", request, revision: 1 });
+  const path = await (await dl).path();
+  const { unzipSync } = await import("fflate");
+  const files = unzipSync(new Uint8Array(await readFile(path!)));
+  expect(Object.keys(files)).toEqual(["Same name.pdf", "Same name (2).pdf"]);
+  const { PDFDocument } = await import("pdf-lib");
+  for (const data of Object.values(files))
+    expect((await PDFDocument.load(data)).getPageCount()).toBe(1);
+});
+
+test("a rejected native request can be retried", async ({ page }) => {
+  await boot(page);
+  await send(page, { type: "selection", revision: 1, frames });
+  await page.locator("#export").click();
+  await page.waitForFunction(() =>
+    (window as any).requests.some((r: any) => r.type === "export"),
+  );
+  const request = await page.evaluate(
+    () =>
+      (window as any).requests.findLast((r: any) => r.type === "export")
+        .request,
+  );
+  await send(page, { type: "error", request, code: "changed" });
+  await expect(page.locator("#export")).toBeEnabled();
+  await expect(page.locator(".status")).toHaveText(
+    "The document changed. Calculate again.",
+  );
+});

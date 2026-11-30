@@ -1,0 +1,17 @@
+name: Bug report
+description: Report an export or interface problem.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Include expected behavior. Never attach confidential documents.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps and settings
+      description: Figma version, OS, plugin version, selected resolution/precision, and a minimal public-safe reproduction.
+    validations:
+      required: true

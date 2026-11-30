@@ -1,0 +1,361 @@
+import catalog from "./locales.json";
+import { optimizePdf, combinePdfs, type Settings } from "./pdf";
+import { rasterize } from "./raster";
+import { filename, uniqueNames } from "./files";
+import { zipSync } from "fflate";
+import fileIcon from "./assets/file.svg";
+import closeIcon from "./assets/close.svg";
+import heartIcon from "./assets/heart.svg";
+import refreshIcon from "./assets/refresh.svg";
+import gripIcon from "./assets/grip.svg";
+import chevronIcon from "./assets/chevron.svg";
+import toggleIcon from "./assets/toggle.svg";
+type Locale = keyof typeof catalog.locales;
+type Key = keyof typeof catalog.locales.en;
+type Frame = { id: string; name: string; width: number; height: number };
+type Prepared = {
+  bytes: Uint8Array;
+  before: number;
+  skipped: number;
+  revision: number;
+  merge: boolean;
+};
+const root = document.querySelector<HTMLElement>("#app")!;
+let locale: Locale = "en",
+  frames: Frame[] = [],
+  revision = 0,
+  settings: Settings = { ppi: 144, digits: 2, merge: true },
+  title = "PDF Light",
+  menu = false,
+  busy = false,
+  hostBusy = false,
+  status: Key | "" = "",
+  progress = 0,
+  request = 0;
+let result: Prepared | undefined,
+  abort: AbortController | undefined,
+  incoming: { name: string; bytes: Uint8Array }[] = [];
+let dragId = "";
+const thumbs = new Map<string, string>();
+const send = (message: unknown) =>
+  parent.postMessage({ pluginMessage: message }, "*");
+const esc = (s: string) =>
+  s.replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ]!,
+  );
+function t(key: Key, vars: Record<string, string | number> = {}) {
+  let s: string = catalog.locales[locale][key];
+  for (const [k, v] of Object.entries(vars))
+    s = s.split(`{${k}}`).join(String(v));
+  return s;
+}
+function size(bytes: number) {
+  return (
+    new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(
+      bytes / 1_000_000,
+    ) + (locale === "fr" ? " Mo" : locale === "ru" ? " МБ" : " MB")
+  );
+}
+function icon(src: string) {
+  return `<span class="icon" aria-hidden="true"><img src="${esc(src)}" alt=""></span>`;
+}
+function invalidate() {
+  abort?.abort();
+  if (hostBusy) send({ type: "cancel" });
+  busy = false;
+  result = undefined;
+  incoming = [];
+  request++;
+  progress = 0;
+  status = "";
+}
+function move(from: number, to: number) {
+  if (busy || hostBusy || to < 0 || to >= frames.length) return;
+  const f = frames.splice(from, 1)[0];
+  frames.splice(to, 0, f);
+  invalidate();
+  render();
+}
+function render() {
+  const active = document.activeElement?.id;
+  const disabled = busy || hostBusy;
+  document.documentElement.lang = locale;
+  const choices = (
+    group: "ppi" | "digits",
+    values: (number | null)[],
+    labels: Key[],
+    display: string[],
+  ) =>
+    `<div class="options" role="radiogroup" aria-label="${esc(t(group === "ppi" ? "raster" : "vector"))}">${values.map((v, i) => `<button class="option" role="radio" aria-checked="${settings[group] === v}" data-group="${group}" data-value="${v}" ${disabled ? "disabled" : ""}><strong>${display[i]}</strong><span>${esc(t(labels[i]))}</span></button>`).join("")}</div>`;
+  root.innerHTML = `<header>${icon(fileIcon)}<h1>PDF Light</h1><span class="muted">${esc(t("forFigma"))}</span><button id="close" aria-label="${esc(t("close"))}">${icon(closeIcon)}</button></header>
+ ${
+   frames.length
+     ? `<div class="settings"><section><div class="heading"><h2>${esc(t("selected", { n: frames.length }))}</h2><small>${esc(t("page"))}</small></div><p class="muted order-hint">${esc(t("order"))}</p><div class="frames">${frames.map((f, i) => `<div class="frame" draggable="${!disabled}" data-id="${esc(f.id)}">${icon(gripIcon)}${thumbs.has(f.id) ? `<img class="thumbnail" style="padding:0" alt="" src="${thumbs.get(f.id)}">` : '<span class="thumbnail" aria-hidden="true"><i></i><i></i><i></i></span>'}<div class="frame-label"><p class="frame-name">${esc(f.name)}</p><p class="muted">${Math.round(f.width)} × ${Math.round(f.height)} px</p></div><small>${String(i + 1).padStart(2, "0")}</small><div class="reorder"><button data-move="${i},${i - 1}" aria-label="${esc(t("moveUp") + ": " + f.name)}" ${disabled || i === 0 ? "disabled" : ""}>↑</button><button data-move="${i},${i + 1}" aria-label="${esc(t("moveDown") + ": " + f.name)}" ${disabled || i === frames.length - 1 ? "disabled" : ""}>↓</button></div></div>`).join("")}</div></section>
+ <section><div class="combine"><div><h2 id="merge-label">${esc(t("merge"))}</h2><small>${esc(t("mergeHint"))}</small></div><button class="toggle" id="merge" role="switch" aria-labelledby="merge-label" aria-checked="${settings.merge}" ${disabled ? "disabled" : ""}><img src="${esc(toggleIcon)}" alt=""></button></div><label class="filename">${icon(fileIcon)}<input id="filename" aria-label="${esc(t("filename"))}" value="${esc(title)}" maxlength="120" ${disabled ? "disabled" : ""}><span class="muted">${settings.merge ? ".pdf" : ".zip"}</span></label>${settings.merge ? "" : `<p class="muted setting-hint">${esc(t("zipHint"))}</p>`}</section>
+ <section><div class="heading"><h2>${esc(t("raster"))}</h2><small>${esc(t("resolution"))}</small></div>${choices("ppi", [288, 144, 72], ["high", "medium", "low"], ["288 ppi", "144 ppi", "72 ppi"])}<p class="muted setting-hint">${esc(t("rasterHint"))}</p></section>
+ <section><div class="heading"><h2>${esc(t("vector"))}</h2><small>${esc(t("precision"))}</small></div>${choices("digits", [null, 2, 1], ["original", "mild", "strong"], ["x.xxx", "x.xx", "x.x"])}<p class="muted setting-hint">${esc(t("vectorHint"))}</p></section></div>`
+     : `<section class="empty"><div class="empty-mark" aria-hidden="true">#</div><h2>${esc(t("emptyTitle"))}</h2><p>${esc(t("emptyBody"))}</p><small><strong>Shift</strong> ${esc(t("emptyShift"))}</small></section>`
+ }
+ <footer class="summary"><div class="estimate"><div><p class="muted">${esc(t(result ? "actualSize" : "estimated"))}</p><div class="figures"><span class="size">${result ? size(result.bytes.length) : "—"}</span>${result ? `<small>${esc(t("before", { size: size(result.before) }))}</small>` : ""}</div></div>${frames.length ? `<button class="calculate" id="calculate" ${disabled ? "disabled" : ""}>${icon(refreshIcon)}${esc(t("calculate"))}</button>` : ""}</div>
+ <div class="status" role="status" aria-live="polite">${status ? esc(t(status)) : ""}</div>${busy ? `<div class="progress" role="progressbar" aria-label="${esc(t("busy"))}" aria-valuenow="${Math.round(progress * 100)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${progress * 100}%"></span></div><button class="cancel" id="cancel">${esc(t("cancel"))}</button>` : ""}
+ ${result?.skipped ? `<p class="warning">${esc(t("partial"))}</p>` : ""}<button class="primary" id="export" ${!frames.length || disabled ? "disabled" : ""}>${esc(t(result ? "download" : "export"))}${result ? " " + (settings.merge ? "PDF" : "ZIP") : ""}</button>
+ ${!frames.length ? `<p class="muted" style="text-align:center">${esc(t("emptyHelp"))}</p>` : ""}<div class="footer"><button class="thanks" id="thanks">${icon(heartIcon)}${esc(t("thanks"))}</button><span>${frames.length ? esc(t("pages", { files: settings.merge ? 1 : frames.length, n: frames.length })) : ""}</span><button class="language" id="language" aria-label="${esc(t("language"))}" aria-haspopup="listbox" aria-expanded="${menu}">${catalog.locales[locale].code}${icon(chevronIcon)}</button>${
+   menu
+     ? `<div class="language-menu"><h2>${esc(t("language"))}</h2><div role="listbox" aria-label="${esc(t("language"))}">${Object.entries(
+         catalog.locales,
+       )
+         .map(
+           ([id, l]) =>
+             `<button role="option" aria-selected="${id === locale}" data-locale="${id}" lang="${id}"><span>${l.name}</span><small>${l.code}${id === locale ? " ✓" : ""}</small></button>`,
+         )
+         .join("")}</div><p class="muted">${esc(t("langHint"))}</p></div>`
+     : ""
+ }</div></footer>`;
+  root.querySelector<HTMLButtonElement>("#close")!.onclick = () =>
+    send({ type: "close" });
+  root.querySelector<HTMLButtonElement>("#thanks")!.onclick = () =>
+    send({ type: "thanks" });
+  root.querySelector<HTMLButtonElement>("#language")!.onclick = () => {
+    menu = !menu;
+    render();
+    if (menu)
+      root.querySelector<HTMLButtonElement>("[aria-selected=true]")?.focus();
+  };
+  root.querySelectorAll<HTMLButtonElement>("[data-locale]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        locale = b.dataset.locale as Locale;
+        menu = false;
+        send({ type: "locale", locale });
+        render();
+        root.querySelector<HTMLButtonElement>("#language")?.focus();
+      }),
+  );
+  root
+    .querySelector<HTMLButtonElement>("#calculate")
+    ?.addEventListener("click", prepare);
+  root.querySelector<HTMLButtonElement>("#export")!.onclick = () => {
+    if (result) download();
+    else prepare();
+  };
+  root
+    .querySelector<HTMLButtonElement>("#cancel")
+    ?.addEventListener("click", () => {
+      invalidate();
+      status = "cancelled";
+      render();
+    });
+  root
+    .querySelector<HTMLInputElement>("#filename")
+    ?.addEventListener("input", (e) => {
+      title = (e.target as HTMLInputElement).value;
+    });
+  root
+    .querySelector<HTMLButtonElement>("#merge")
+    ?.addEventListener("click", () => {
+      settings.merge = !settings.merge;
+      invalidate();
+      render();
+    });
+  root.querySelectorAll<HTMLButtonElement>("[data-group]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        if (b.dataset.group === "ppi")
+          settings.ppi = Number(b.dataset.value) as Settings["ppi"];
+        else
+          settings.digits =
+            b.dataset.value === "null"
+              ? null
+              : (Number(b.dataset.value) as 1 | 2);
+        invalidate();
+        render();
+      }),
+  );
+  root.querySelectorAll<HTMLButtonElement>("[data-move]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        const [a, z] = b.dataset.move!.split(",").map(Number);
+        move(a, z);
+      }),
+  );
+  root.querySelectorAll<HTMLElement>(".frame").forEach((el) => {
+    el.ondragstart = (e) => {
+      if (disabled) {
+        e.preventDefault();
+        return;
+      }
+      dragId = el.dataset.id!;
+      e.dataTransfer?.setData("text/plain", dragId);
+    };
+    el.ondragover = (e) => {
+      e.preventDefault();
+      el.classList.add("drag-over");
+    };
+    el.ondragleave = () => el.classList.remove("drag-over");
+    el.ondrop = (e) => {
+      e.preventDefault();
+      const from = frames.findIndex((f) => f.id === dragId),
+        to = frames.findIndex((f) => f.id === el.dataset.id);
+      if (from >= 0) move(from, to);
+    };
+  });
+  if (active && active !== "filename")
+    document.getElementById(active)?.focus({ preventScroll: true });
+}
+function prepare() {
+  if (busy || hostBusy || !frames.length) return;
+  invalidate();
+  busy = true;
+  hostBusy = true;
+  abort = new AbortController();
+  status = "busy";
+  render();
+  send({ type: "export", request, revision, ids: frames.map((f) => f.id) });
+}
+async function process(job: number) {
+  const controller = abort!,
+    chosen = { ...settings },
+    source = incoming;
+  incoming = [];
+  let skipped = 0;
+  const optimized: Uint8Array[] = [];
+  try {
+    for (let i = 0; i < source.length; i++) {
+      controller.signal.throwIfAborted();
+      const out = await optimizePdf(
+        source[i].bytes,
+        chosen,
+        rasterize,
+        controller.signal,
+      );
+      optimized.push(out.bytes);
+      skipped += out.skipped;
+      progress = 0.4 + (0.5 * (i + 1)) / source.length;
+      render();
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    const before = chosen.merge
+      ? (await combinePdfs(source.map((s) => s.bytes))).length
+      : source.reduce((n, s) => n + s.bytes.length, 0);
+    controller.signal.throwIfAborted();
+    let data: Uint8Array;
+    if (chosen.merge) data = await combinePdfs(optimized);
+    else {
+      const names = uniqueNames(source.map((s) => s.name));
+      const entries: Record<string, Uint8Array> = Object.create(null);
+      optimized.forEach((v, i) => (entries[names[i]] = v));
+      data = zipSync(entries, { level: 0 });
+    }
+    controller.signal.throwIfAborted();
+    if (job !== request) return;
+    result = { bytes: data, before, skipped, revision, merge: chosen.merge };
+    busy = false;
+    progress = 1;
+    status = "done";
+    render();
+  } catch (e) {
+    if (job !== request) return;
+    busy = false;
+    status = controller.signal.aborted ? "cancelled" : "exportError";
+    render();
+  }
+}
+function download() {
+  if (!result || result.revision !== revision) return;
+  send({ type: "validate", request, revision });
+}
+function saveDownload() {
+  if (!result || result.revision !== revision) return;
+  const url = URL.createObjectURL(
+    new Blob([new Uint8Array(result.bytes)], {
+      type: result.merge ? "application/pdf" : "application/zip",
+    }),
+  );
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename(title, result.merge ? "pdf" : "zip");
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+window.addEventListener("message", (event) => {
+  if (event.source !== parent) return;
+  const m = event.data?.pluginMessage;
+  if (!m || typeof m.type !== "string") return;
+  if (m.type === "locale" && m.locale in catalog.locales) {
+    locale = m.locale;
+    render();
+  } else if (m.type === "selection") {
+    const old = frames;
+    invalidate();
+    revision = m.revision;
+    const next = m.frames as Frame[];
+    frames = [
+      ...old
+        .filter((f) => next.some((n) => n.id === f.id))
+        .map((f) => next.find((n) => n.id === f.id)!),
+      ...next.filter((n) => !old.some((f) => f.id === n.id)),
+    ];
+    for (const url of thumbs.values()) URL.revokeObjectURL(url);
+    thumbs.clear();
+    render();
+  } else if (m.type === "thumbnail" && m.revision === revision) {
+    thumbs.set(
+      m.id,
+      URL.createObjectURL(
+        new Blob([new Uint8Array(m.data)], { type: "image/png" }),
+      ),
+    );
+    if (!busy && document.activeElement?.id !== "filename") render();
+  } else if (m.type === "idle") {
+    hostBusy = false;
+    render();
+  } else if (m.type === "storage-error") {
+    status = "storageError";
+    render();
+  } else if (m.request === request) {
+    if (m.type === "pdf" && busy && m.revision === revision) {
+      incoming[m.index] = { name: m.name, bytes: new Uint8Array(m.data) };
+      progress = (0.4 * (m.index + 1)) / m.total;
+      render();
+    } else if (m.type === "exported" && busy && m.revision === revision)
+      void process(request);
+    else if (m.type === "validated" && m.revision === revision) saveDownload();
+    else if (m.type === "error") {
+      abort?.abort();
+      busy = false;
+      hostBusy = false;
+      result = undefined;
+      incoming = [];
+      status = m.code in catalog.locales.en ? m.code : "exportError";
+      render();
+    }
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && menu) {
+    menu = false;
+    render();
+    root.querySelector<HTMLButtonElement>("#language")?.focus();
+  } else if (menu && ["ArrowDown", "ArrowUp"].includes(e.key)) {
+    e.preventDefault();
+    const opts = [...root.querySelectorAll<HTMLButtonElement>("[data-locale]")];
+    const i = opts.indexOf(document.activeElement as HTMLButtonElement);
+    opts[
+      (i + (e.key === "ArrowDown" ? 1 : -1) + opts.length) % opts.length
+    ]?.focus();
+  }
+});
+document.addEventListener("click", (e) => {
+  if (menu && !(e.target as Element).closest(".language-menu,#language")) {
+    menu = false;
+    render();
+  }
+});
+render();
+send({ type: "ready" });
