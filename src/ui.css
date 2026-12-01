@@ -134,9 +134,6 @@ small {
   padding: 8px 12px 8px 10px;
   border-radius: 8px;
 }
-.frame[draggable="true"] {
-  cursor: grab;
-}
 .frame.drag-over {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
@@ -177,16 +174,33 @@ small {
   height: 12px;
   background: #c8da7a;
 }
-.reorder {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
+.drag-handle,
+.include-page {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 28px;
+  border-radius: 5px;
 }
-.reorder button {
-  font-size: 12px;
-  line-height: 14px;
-  width: 18px;
-  color: var(--muted);
+.drag-handle {
+  cursor: grab;
+  margin-left: -6px;
+}
+.drag-handle:active {
+  cursor: grabbing;
+}
+.include-page:hover {
+  background: var(--border);
+}
+.frame.excluded .thumbnail,
+.frame.excluded .frame-label,
+.frame.excluded .page-number {
+  opacity: 0.45;
+}
+.frame.excluded .frame-name {
+  text-decoration: line-through;
 }
 .combine {
   display: flex;

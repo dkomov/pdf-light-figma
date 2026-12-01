@@ -45,8 +45,6 @@
       "cancelled": "Cancelled",
       "partial": "Some images were kept at their original quality.",
       "close": "Close",
-      "moveUp": "Move up",
-      "moveDown": "Move down",
       "filename": "File name",
       "storageError": "Could not remember the language.",
       "actualSize": "File size",
@@ -57,7 +55,13 @@
       "bySectionHint": "Frames inside each section become PDF pages",
       "sectionPages": "Pages: {n}",
       "standalone": "Separate frames",
-      "emptySections": "Empty sections skipped: {n}"
+      "emptySections": "Empty sections skipped: {n}",
+      "includePage": "Include page in export",
+      "excludePageAction": "Exclude from export",
+      "includePageAction": "Include in export",
+      "allExcluded": "Include at least one page to export.",
+      "reorderPage": "Reorder page",
+      "reorderHint": "Drag to reorder, or focus here and use ↑ / ↓."
     },
     "ru": {
       "name": "Русский",
@@ -103,8 +107,6 @@
       "cancelled": "Отменено",
       "partial": "Часть изображений сохранена в исходном качестве.",
       "close": "Закрыть",
-      "moveUp": "Выше",
-      "moveDown": "Ниже",
       "filename": "Имя файла",
       "storageError": "Не удалось запомнить язык.",
       "actualSize": "Размер файла",
@@ -115,7 +117,13 @@
       "bySectionHint": "Фреймы внутри секции станут страницами PDF",
       "sectionPages": "Страниц: {n}",
       "standalone": "Отдельные фреймы",
-      "emptySections": "Пропущено пустых секций: {n}"
+      "emptySections": "Пропущено пустых секций: {n}",
+      "includePage": "Включить страницу в экспорт",
+      "excludePageAction": "Исключить из экспорта",
+      "includePageAction": "Включить в экспорт",
+      "allExcluded": "Включи хотя бы одну страницу для экспорта.",
+      "reorderPage": "Изменить порядок страницы",
+      "reorderHint": "Перетащи или выбери эту кнопку и нажимай ↑ / ↓."
     },
     "de": {
       "name": "Deutsch",
@@ -161,8 +169,6 @@
       "cancelled": "Abgebrochen",
       "partial": "Einige Bilder behalten ihre ursprüngliche Qualität.",
       "close": "Schließen",
-      "moveUp": "Nach oben",
-      "moveDown": "Nach unten",
       "filename": "Dateiname",
       "storageError": "Die Sprache konnte nicht gespeichert werden.",
       "actualSize": "Dateigröße",
@@ -173,7 +179,13 @@
       "bySectionHint": "Frames im Abschnitt werden zu PDF-Seiten",
       "sectionPages": "Seiten: {n}",
       "standalone": "Einzelne Frames",
-      "emptySections": "Leere Abschnitte übersprungen: {n}"
+      "emptySections": "Leere Abschnitte übersprungen: {n}",
+      "includePage": "Seite in den Export aufnehmen",
+      "excludePageAction": "Vom Export ausschließen",
+      "includePageAction": "In den Export aufnehmen",
+      "allExcluded": "Nimm mindestens eine Seite in den Export auf.",
+      "reorderPage": "Seite verschieben",
+      "reorderHint": "Zum Sortieren ziehen oder hier fokussieren und ↑ / ↓ drücken."
     },
     "fr": {
       "name": "Français",
@@ -219,8 +231,6 @@
       "cancelled": "Annulé",
       "partial": "Certaines images conservent leur qualité d’origine.",
       "close": "Fermer",
-      "moveUp": "Monter",
-      "moveDown": "Descendre",
       "filename": "Nom du fichier",
       "storageError": "Impossible de mémoriser la langue.",
       "actualSize": "Taille du fichier",
@@ -231,7 +241,13 @@
       "bySectionHint": "Les frames de chaque section deviennent des pages PDF",
       "sectionPages": "Pages : {n}",
       "standalone": "Frames séparées",
-      "emptySections": "Sections vides ignorées : {n}"
+      "emptySections": "Sections vides ignorées : {n}",
+      "includePage": "Inclure la page dans l’export",
+      "excludePageAction": "Exclure de l’export",
+      "includePageAction": "Inclure dans l’export",
+      "allExcluded": "Incluez au moins une page à exporter.",
+      "reorderPage": "Réordonner la page",
+      "reorderHint": "Faites glisser, ou sélectionnez ce bouton et utilisez ↑ / ↓."
     },
     "es": {
       "name": "Español",
@@ -277,8 +293,6 @@
       "cancelled": "Cancelado",
       "partial": "Algunas imágenes conservan su calidad original.",
       "close": "Cerrar",
-      "moveUp": "Subir",
-      "moveDown": "Bajar",
       "filename": "Nombre del archivo",
       "storageError": "No se pudo guardar el idioma.",
       "actualSize": "Tamaño del archivo",
@@ -289,7 +303,13 @@
       "bySectionHint": "Los marcos de cada sección se convierten en páginas PDF",
       "sectionPages": "Páginas: {n}",
       "standalone": "Marcos independientes",
-      "emptySections": "Secciones vacías omitidas: {n}"
+      "emptySections": "Secciones vacías omitidas: {n}",
+      "includePage": "Incluir página en la exportación",
+      "excludePageAction": "Excluir de la exportación",
+      "includePageAction": "Incluir en la exportación",
+      "allExcluded": "Incluye al menos una página para exportar.",
+      "reorderPage": "Reordenar página",
+      "reorderHint": "Arrastra para reordenar o enfoca este botón y usa ↑ / ↓."
     },
     "it": {
       "name": "Italiano",
@@ -335,8 +355,6 @@
       "cancelled": "Annullato",
       "partial": "Alcune immagini mantengono la qualità originale.",
       "close": "Chiudi",
-      "moveUp": "Sposta su",
-      "moveDown": "Sposta giù",
       "filename": "Nome del file",
       "storageError": "Impossibile memorizzare la lingua.",
       "actualSize": "Dimensione del file",
@@ -347,7 +365,13 @@
       "bySectionHint": "I frame di ogni sezione diventano pagine PDF",
       "sectionPages": "Pagine: {n}",
       "standalone": "Frame separati",
-      "emptySections": "Sezioni vuote ignorate: {n}"
+      "emptySections": "Sezioni vuote ignorate: {n}",
+      "includePage": "Includi la pagina nell’esportazione",
+      "excludePageAction": "Escludi dall’esportazione",
+      "includePageAction": "Includi nell’esportazione",
+      "allExcluded": "Includi almeno una pagina da esportare.",
+      "reorderPage": "Riordina pagina",
+      "reorderHint": "Trascina per riordinare oppure seleziona questo pulsante e usa ↑ / ↓."
     },
     "zh-Hans": {
       "name": "简体中文",
@@ -393,8 +417,6 @@
       "cancelled": "已取消",
       "partial": "部分图像保留了原始质量。",
       "close": "关闭",
-      "moveUp": "上移",
-      "moveDown": "下移",
       "filename": "文件名",
       "storageError": "无法保存语言设置。",
       "actualSize": "文件大小",
@@ -405,7 +427,13 @@
       "bySectionHint": "各分区内的画框将成为 PDF 页面",
       "sectionPages": "页数：{n}",
       "standalone": "独立画框",
-      "emptySections": "已跳过空分区：{n}"
+      "emptySections": "已跳过空分区：{n}",
+      "includePage": "将页面包含在导出中",
+      "excludePageAction": "从导出中排除",
+      "includePageAction": "包含在导出中",
+      "allExcluded": "请至少包含一个页面以导出。",
+      "reorderPage": "调整页面顺序",
+      "reorderHint": "拖动以排序，或聚焦此按钮后使用 ↑ / ↓。"
     },
     "ja": {
       "name": "日本語",
@@ -451,8 +479,6 @@
       "cancelled": "キャンセルしました",
       "partial": "一部の画像は元の品質で保持されました。",
       "close": "閉じる",
-      "moveUp": "上に移動",
-      "moveDown": "下に移動",
       "filename": "ファイル名",
       "storageError": "言語を保存できませんでした。",
       "actualSize": "ファイルサイズ",
@@ -463,7 +489,13 @@
       "bySectionHint": "セクション内のフレームが PDF の各ページになります",
       "sectionPages": "ページ数：{n}",
       "standalone": "個別のフレーム",
-      "emptySections": "スキップした空のセクション：{n}"
+      "emptySections": "スキップした空のセクション：{n}",
+      "includePage": "ページをエクスポートに含める",
+      "excludePageAction": "エクスポートから除外",
+      "includePageAction": "エクスポートに含める",
+      "allExcluded": "エクスポートするページを1つ以上含めてください。",
+      "reorderPage": "ページを並べ替え",
+      "reorderHint": "ドラッグするか、このボタンにフォーカスして ↑ / ↓ で並べ替えます。"
     },
     "ko": {
       "name": "한국어",
@@ -509,8 +541,6 @@
       "cancelled": "취소됨",
       "partial": "일부 이미지는 원본 품질로 유지되었습니다.",
       "close": "닫기",
-      "moveUp": "위로 이동",
-      "moveDown": "아래로 이동",
       "filename": "파일 이름",
       "storageError": "언어를 저장하지 못했습니다.",
       "actualSize": "파일 크기",
@@ -521,7 +551,13 @@
       "bySectionHint": "각 섹션의 프레임이 PDF 페이지가 됩니다",
       "sectionPages": "페이지: {n}",
       "standalone": "개별 프레임",
-      "emptySections": "건너뛴 빈 섹션: {n}"
+      "emptySections": "건너뛴 빈 섹션: {n}",
+      "includePage": "내보내기에 페이지 포함",
+      "excludePageAction": "내보내기에서 제외",
+      "includePageAction": "내보내기에 포함",
+      "allExcluded": "내보낼 페이지를 하나 이상 포함하세요.",
+      "reorderPage": "페이지 순서 변경",
+      "reorderHint": "드래그하거나 이 버튼에 포커스를 두고 ↑ / ↓ 를 누르세요."
     }
   }
 }
