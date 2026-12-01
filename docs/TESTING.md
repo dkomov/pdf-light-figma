@@ -48,3 +48,7 @@ Automated controller tests verify that only requested included pages are exporte
 - [ ] Restore a page, reorder it using the handle, recalculate and confirm page order.
 
 These new interactions are automatically verified; their native Figma acceptance remains pending.
+
+## Scroll and window regression verification (0.3.1)
+
+Browser checks scroll a 30-page list, toggle a visible eye twice, deliver a thumbnail and change language, verifying that both nested-list and document scroll offsets remain unchanged. Layout checks verify the 650 px height cap, reduced height on a shorter screen, reserved 10 px scrollbar gutters and opaque thumbs in light/dark themes. Native Figma verification of the new sizing remains pending.

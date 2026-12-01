@@ -31,7 +31,7 @@ A browser-based preview is not proof of integration with Figma. Controller contr
 
 ## Window sizing
 
-The iframe observes its content root with `ResizeObserver` and sends a height request on the next animation frame. It measures the root bounding rectangle, not viewport/scroll height, so it can shrink as well as grow. The controller validates the height, fixes the width at 440 px and caps height at 840 px. The UI also considers available screen height; overflowing content scrolls. Identical height requests are deduplicated to avoid a resize feedback loop. Figma supplies the sole window title bar and close button.
+The iframe observes its content root with `ResizeObserver` and sends a height request on the next animation frame. It measures the root bounding rectangle, not viewport/scroll height, so it can shrink as well as grow. The controller validates the height, fixes the width at 520 px and caps height at 650 px (4:5). The UI also considers available screen height; overflowing content scrolls. Identical height requests are deduplicated to avoid a resize feedback loop. Figma supplies the sole window title bar and close button. The iframe uses explicit 10 px scrollbars for the document and bounded page list, with a stable gutter in both themes. Rendering saves and restores the list scroll offset and window scroll position after replacing DOM content and restoring focus, avoiding jumps when pages are excluded or thumbnails arrive.
 
 ## Localization and assets
 

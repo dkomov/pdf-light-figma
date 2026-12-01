@@ -6,7 +6,9 @@ export default defineConfig({
   use: {
     browserName: "chromium",
     channel: process.env.CI ? undefined : "chrome",
-    viewport: { width: 440, height: 950 },
+    // Chromium's test default hides scrollbars even when the app styles them.
+    launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] },
+    viewport: { width: 520, height: 650 },
   },
   reporter: "list",
 });

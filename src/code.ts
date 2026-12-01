@@ -3,8 +3,8 @@
 // to this run instead of relying on the browser MessageEvent.source identity.
 const channel = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
 figma.showUI(__html__.replace("__PDF_LIGHT_CHANNEL__", channel), {
-  width: 440,
-  height: 560,
+  width: 520,
+  height: 650,
   themeColors: true,
   title: "PDF Light",
 });
@@ -132,7 +132,7 @@ figma.ui.onmessage = async (message: unknown) => {
       m.height <= 0
     )
       return;
-    figma.ui.resize(440, Math.max(180, Math.min(840, Math.ceil(m.height))));
+    figma.ui.resize(520, Math.max(180, Math.min(650, Math.ceil(m.height))));
   } else if (m.type === "ready") {
     let locale = "en";
     try {

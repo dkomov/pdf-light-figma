@@ -127,10 +127,10 @@ test("window resizes to content with fixed width and safe height bounds", async 
   for (const height of [612.2, 420, 20, 2000])
     await h.figma.ui.onmessage({ type: "resize", height });
   assert.deepEqual(h.sizes, [
-    [440, 613],
-    [440, 420],
-    [440, 180],
-    [440, 840],
+    [520, 613],
+    [520, 420],
+    [520, 180],
+    [520, 650],
   ]);
   for (const height of [NaN, Infinity, -1, 0, "600", null])
     await h.figma.ui.onmessage({ type: "resize", height });

@@ -135,6 +135,10 @@ function move(from: number, to: number) {
 }
 function render() {
   const active = document.activeElement?.id;
+  // Rebuilding the list replaces its scroll container. Keep both scroll
+  // positions across eye toggles, thumbnails, translations and progress updates.
+  const listTop = root.querySelector(".frames")?.scrollTop ?? 0;
+  const windowTop = window.scrollY;
   const disabled = busy || hostBusy;
   document.documentElement.lang = locale;
   const choices = (
@@ -319,6 +323,9 @@ function render() {
   });
   if (active && active !== "filename")
     document.getElementById(active)?.focus({ preventScroll: true });
+  const list = root.querySelector(".frames");
+  if (list) list.scrollTop = listTop;
+  window.scrollTo(0, windowTop);
 }
 function prepare() {
   if (busy || hostBusy || !includedFrames().length) return;
@@ -500,10 +507,10 @@ function fitWindow() {
   cancelAnimationFrame(resizeFrame);
   resizeFrame = requestAnimationFrame(() => {
     const available = window.screen.availHeight;
-    const limit = available > 0 ? Math.max(240, available - 160) : 840;
+    const limit = available > 0 ? Math.max(240, available - 160) : 650;
     const height = Math.max(
       180,
-      Math.min(840, limit, Math.ceil(root.getBoundingClientRect().height)),
+      Math.min(650, limit, Math.ceil(root.getBoundingClientRect().height)),
     );
     if (height === lastHeight) return;
     lastHeight = height;
