@@ -40,7 +40,7 @@ for (const pkg of [
         new Uint8Array(await readFile(dir + "/" + file));
 }
 entries["INSTALL.txt"] = strToU8(
-  "Extract this archive. In Figma desktop choose Plugins > Development > Import plugin from manifest, then select manifest.json. If Figma asks for an ID, create a new development plugin and copy its assigned ID into manifest.json. This is a developer preview; native acceptance testing is pending. See README.md.\n",
+  "Extract this archive. In Figma desktop choose Plugins > Development > Import plugin from manifest, then select manifest.json. The manifest includes the assigned PDF Light ID. For a separately published fork, use your own Figma-assigned ID. This is a developer preview; native acceptance testing is pending. See README.md.\n",
 );
 await mkdir("dist", { recursive: true });
 const path = `dist/pdf-light-figma-${version}.zip`;

@@ -136,3 +136,121 @@ test("window resizes to content with fixed width and safe height bounds", async 
     await h.figma.ui.onmessage({ type: "resize", height });
   assert.equal(h.sizes.length, 4);
 });
+
+function frame(id: string, x = 0, y = 0): any {
+  return {
+    id,
+    name: id,
+    type: "FRAME",
+    width: 100,
+    height: 200,
+    visible: true,
+    absoluteBoundingBox: { x, y, width: 100, height: 200 },
+    exportAsync: async () => new Uint8Array([1, 2, 3]),
+    children: [],
+  };
+}
+function container(
+  id: string,
+  type: string,
+  children: any[],
+  x = 0,
+  y = 0,
+): any {
+  const node = {
+    id,
+    name: id,
+    type,
+    children,
+    visible: true,
+    absoluteBoundingBox: { x, y, width: 1000, height: 1000 },
+  };
+  children.forEach((n) => (n.parent = node));
+  return node;
+}
+test("sections expand to visible page frames, deduplicate selected descendants and preserve section identity", async () => {
+  const h = harness();
+  const a = frame("A", 200, 0),
+    b = frame("B", 0, 0),
+    c = frame("C", 0, 400);
+  const hidden = frame("Hidden");
+  hidden.visible = false;
+  const inner = frame("Layout frame");
+  inner.parent = a;
+  a.children = [inner];
+  const nested = container("Nested", "SECTION", [c]);
+  const group = container("Group", "GROUP", [a, b]);
+  const s1 = container("Report", "SECTION", [nested, group, hidden]);
+  const s2 = container("Other", "SECTION", [frame("D")], 1500);
+  const loose = frame("Loose");
+  h.figma.currentPage.selection = [s2, nested, s1, a, inner, loose];
+  await h.figma.ui.onmessage({ type: "ready" });
+  const selected = h.sent.find((m) => m.type === "selection");
+  assert.deepEqual(
+    Array.from(selected.sections, (s: any) => s.id),
+    ["Report", "Other"],
+  );
+  assert.deepEqual(
+    Array.from(selected.frames, (f: any) => f.id),
+    ["B", "A", "C", "D", "Loose"],
+  );
+  const ids = ["C", "A", "B", "D", "Loose"];
+  await h.figma.ui.onmessage({
+    type: "export",
+    ids,
+    request: 9,
+    revision: selected.revision,
+  });
+  assert.deepEqual(
+    h.sent.filter((m) => m.type === "pdf").map((m) => [m.name, m.sectionId]),
+    [
+      ["C", "Report"],
+      ["A", "Report"],
+      ["B", "Report"],
+      ["D", "Other"],
+      ["Loose", undefined],
+    ],
+  );
+});
+test("empty sections are reported and section expansion still enforces the 100-page limit", async () => {
+  const h = harness();
+  h.figma.currentPage.selection = [container("Empty", "SECTION", [])];
+  await h.figma.ui.onmessage({ type: "ready" });
+  assert.equal(h.sent[h.sent.length - 1].frames.length, 0);
+  assert.equal(h.sent[h.sent.length - 1].sections[0].name, "Empty");
+  h.figma.currentPage.selection = [
+    container(
+      "Huge",
+      "SECTION",
+      Array.from({ length: 101 }, (_, i) => frame(String(i))),
+    ),
+  ];
+  h.events.selectionchange();
+  const selected = h.sent[h.sent.length - 1];
+  await h.figma.ui.onmessage({
+    type: "export",
+    request: 1,
+    revision: selected.revision,
+    ids: Array.from(selected.frames, (f: any) => f.id),
+  });
+  assert.equal(h.sent[h.sent.length - 1].code, "selectionError");
+});
+test("changing section contents invalidates an in-flight export", async () => {
+  const h = harness();
+  let finish!: (x: Uint8Array) => void;
+  const f = frame("Page");
+  f.exportAsync = () => new Promise<Uint8Array>((r) => (finish = r));
+  h.figma.currentPage.selection = [container("Section", "SECTION", [f])];
+  await h.figma.ui.onmessage({ type: "ready" });
+  const pending = h.figma.ui.onmessage({
+    type: "export",
+    request: 1,
+    revision: 1,
+    ids: ["Page"],
+  });
+  h.pageEvents.nodechange();
+  finish(new Uint8Array([1]));
+  await pending;
+  assert.equal(h.sent.filter((m) => m.type === "pdf").length, 0);
+  assert.equal(h.sent.find((m) => m.type === "error").code, "changed");
+});

@@ -4,14 +4,15 @@
 
 Export selected Figma frames as smaller PDFs, with control over image resolution and vector precision. A small, local-first, open-source companion to [PDF Light for macOS](https://github.com/dkomov/pdf-light).
 
-**Developer preview · v0.1.7 · MIT.** The PDF engine and browser interface are tested automatically. Selection loading has been verified in Figma desktop; the complete export acceptance checklist remains in progress before a stable release. It is not yet listed in Figma Community.
+**Developer preview · v0.2.0 · MIT.** The PDF engine and browser interface are tested automatically. Selection loading has been verified in Figma desktop; the complete export acceptance checklist remains in progress before a stable release.
 
 <p><img src="docs/ui-light.png" alt="PDF Light export settings in light mode" width="360"> <img src="docs/ui-dark.png" alt="PDF Light export settings in dark mode" width="360"></p>
 
 ## What it does
 
-- Follows the frames selected on the current page; reorder pages by dragging or using keyboard-accessible arrow buttons.
+- Follows the frames or sections selected on the current page; reorder pages by dragging or using keyboard-accessible arrow buttons.
 - Exports one combined PDF, or separate PDFs in one ZIP download. The download name defaults to `Page name - First frame name`, following the frame order in the plugin; you can edit it.
+- Exports **one multipage PDF per selected section** by default. Multiple documents download together in a ZIP; a single section downloads directly as a PDF. Each document is named `Page name - Section name`. You can turn this mode off to combine everything or export individual frames.
 - Downsamples supported raster images to **288, 144, or 72 ppi**, based on their actual placement in the PDF. Never upscales small images.
 - Keeps vector paths as vectors. Choose original coordinates, light optimization (`0.01`), or strong optimization (`0.1`). Large transforms retain extra digits to avoid magnifying rounding error.
 - Calculates the file first, then displays its actual download size. A change to the selection, page contents, or settings invalidates the prepared file.
@@ -21,16 +22,24 @@ Export selected Figma frames as smaller PDFs, with control over image resolution
 
 ## Install the preview
 
-1. Download `pdf-light-figma-0.1.7.zip` from [Releases](https://github.com/dkomov/pdf-light-figma/releases) and extract it.
+1. Download `pdf-light-figma-0.2.0.zip` from [Releases](https://github.com/dkomov/pdf-light-figma/releases) and extract it.
 2. Open a design file in **Figma desktop**.
 3. Choose **Plugins → Development → Import plugin from manifest…**, then select the extracted `manifest.json`.
-4. Run **PDF Light** from the Development menu and select frames.
+4. Run **PDF Light** from the Development menu and select frames or sections.
 
-The manifest intentionally has no invented publishing ID. If your Figma version requires an ID for importing, create a new local plugin using **Plugins → Development → New plugin**, and copy the ID Figma assigns into this manifest. An assigned ID is also required for Community publication. See [Figma's manifest documentation](https://developers.figma.com/docs/plugins/manifest/).
+The manifest includes the Figma-assigned ID for PDF Light. If you publish a fork as a separate plugin, create a new development plugin and replace this ID with your own. See [Figma's manifest documentation](https://developers.figma.com/docs/plugins/manifest/).
 
 Each plugin launch starts with **144 ppi** and **Original** vector paths selected.
 
 Click **Calculate** or **Export PDF** to prepare the output. Once the size appears, click **Download PDF** (or **Download ZIP**) to save the prepared bytes. The second click makes downloading an explicit action. Cancel stops subsequent work; Figma's currently running native export cannot be interrupted midway.
+
+## Export sections
+
+Select one or more sections containing page frames. **One PDF per section** turns on automatically when you switch from selecting frames to selecting sections. The list shows each section and its pages; drag pages or use the arrow buttons to reorder within a section.
+
+The initial order is top to bottom, then left to right when top edges are equal. Visible frames inside nested sections and groups are included, but layout frames inside a page frame are not exported separately. If both an outer section and its descendants are selected, the outer section owns those pages. Empty sections are reported and skipped. Independently selected frames outside the selected sections become individual PDFs. The existing limit of 100 page frames applies across the whole selection.
+
+PDF names in a ZIP follow the section names, with numeric suffixes for duplicates. The file-name field controls the ZIP name (or the PDF name for a single document). Turning **One PDF per section** off restores the usual combined-PDF / separate-frame switch.
 
 ## Build from source
 

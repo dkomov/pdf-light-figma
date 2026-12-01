@@ -2,6 +2,20 @@
 
 Changes follow the spirit of Keep a Changelog. Versions follow Semantic Versioning; 0.x releases are previews.
 
+## 0.2.0 — 2026-12-01
+
+### Added
+
+- Select sections to export one multipage PDF per section, with a ZIP when there are multiple documents. A single section downloads directly as a PDF.
+- Grouped page previews, reordering within each section, and a switch back to combined or individual-frame exports in all nine languages.
+- Section PDFs use `Page name - Section name`; equal names receive numeric suffixes. Empty sections are reported and skipped, and separately selected frames are retained as individual PDFs.
+- Section traversal follows visible frames through groups and nested sections, stopping at each page frame. Selecting an ancestor section and its descendants does not duplicate pages.
+
+### Changed
+
+- Synced the designer's updated refresh SVG from Figma.
+- Included the assigned Community plugin ID in the manifest.
+
 ## 0.1.7 — 2026-11-30
 
 ### Fixed

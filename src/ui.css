@@ -464,3 +464,32 @@ small {
     font-size: 24px;
   }
 }
+
+.section-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.section-group + .section-group {
+  margin-top: 10px;
+}
+.section-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+}
+.section-heading h3 {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  font-weight: 600;
+}
+.section-heading small {
+  flex-shrink: 0;
+}
+.section-toggle {
+  margin-bottom: 12px;
+}
