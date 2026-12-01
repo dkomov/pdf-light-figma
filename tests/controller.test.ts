@@ -254,3 +254,49 @@ test("changing section contents invalidates an in-flight export", async () => {
   assert.equal(h.sent.filter((m) => m.type === "pdf").length, 0);
   assert.equal(h.sent.find((m) => m.type === "error").code, "changed");
 });
+
+test("export accepts an included subset in requested order without exporting excluded pages", async () => {
+  const h = harness();
+  const a = frame("A"),
+    b = frame("B"),
+    c = frame("C");
+  const exported: string[] = [];
+  for (const f of [a, b, c])
+    f.exportAsync = async (options: any) => {
+      if (options.format === "PDF") exported.push(f.id);
+      return new Uint8Array([1]);
+    };
+  h.figma.currentPage.selection = [container("Report", "SECTION", [a, b, c])];
+  await h.figma.ui.onmessage({ type: "ready" });
+  await h.figma.ui.onmessage({
+    type: "export",
+    ids: ["C", "A"],
+    request: 1,
+    revision: 1,
+  });
+  assert.deepEqual(exported, ["C", "A"]);
+  assert.deepEqual(
+    h.sent
+      .filter((m) => m.type === "pdf")
+      .map((m) => [m.name, m.sectionId, m.index, m.total]),
+    [
+      ["C", "Report", 0, 2],
+      ["A", "Report", 1, 2],
+    ],
+  );
+});
+
+test("included subsets still reject empty, duplicate and unselected IDs", async () => {
+  const h = harness();
+  await h.figma.ui.onmessage({ type: "ready" });
+  for (const ids of [[], ["1", "1"], ["1", "outside"]]) {
+    await h.figma.ui.onmessage({
+      type: "export",
+      ids,
+      request: 1,
+      revision: 1,
+    });
+    assert.equal(h.sent[h.sent.length - 1].code, "selectionError");
+  }
+  assert.equal(h.sent.filter((m) => m.type === "pdf").length, 0);
+});

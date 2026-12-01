@@ -39,3 +39,12 @@ These checks exercise the bundled optimizer on native Figma-exported PDFs. They 
 The 0.1.5 standalone-browser test did not cover the actual nested plugin environment: its Web Crypto dependency caused recognized ICC images to be retained inside Figma. Version 0.1.7 removes that dependency and adds an isolated-iframe hash regression with `window.crypto` unavailable.
 
 Verified in Figma desktop with two selected 1200 × 1700 frames, combined PDF, 72 ppi and Original vectors. The UI reported 1.63 MB; the downloaded PDF was 1,630,772 bytes with two pages. Color images and masks measured 792 × 432 and 81 × 81. The automatic page/frame filename was present in the save dialog. Both downloaded pages were opened and viewed in Adobe Acrobat without a warning. The user's earlier intermittent Acrobat warning was not reproduced on the earlier 288 ppi file either; no fix for that warning is asserted. Native ZIP and broader export acceptance remain pending.
+
+## Page inclusion verification (0.3.0)
+
+Automated controller tests verify that only requested included pages are exported, in order, and that empty/duplicate/unselected ID requests remain invalid. Browser tests use the production bundle to toggle inclusion, drag and keyboard-reorder rows, retain exclusions across revisions, reset them when frames leave selection, and check translated labels in all nine languages. Downloaded PDFs and ZIPs are parsed to verify excluded pages are absent in combined, individual-frame and section modes. Fully excluded sections produce no empty PDF; all-excluded selections disable export. Toggling inclusion invalidates cached size and download bytes.
+
+- [ ] In Figma desktop, exclude a middle page and an entire section; download and inspect the resulting documents.
+- [ ] Restore a page, reorder it using the handle, recalculate and confirm page order.
+
+These new interactions are automatically verified; their native Figma acceptance remains pending.

@@ -4,7 +4,7 @@
 
 `src/code.ts` runs in Figma's plugin sandbox. It reads selection and exports each selected FRAME using `exportAsync({ format: 'PDF', contentsOnly: true, colorProfile: 'SRGB' })`. It never edits, clones, deletes, or inserts document nodes. Current-page `nodechange`, `selectionchange`, and `currentpagechange` events increment a revision and invalidate the UI's cached result. PNG thumbnails are read-only exports, limited to the first 40 frames.
 
-`src/ui.ts` runs in Figma's iframe. It owns order, language, settings, progress, cancellation, optimized bytes, and download links. Figma may relay host messages through multiple nested sandbox frames, so direct `MessageEvent.source === parent` checks are not reliable. A per-run channel identifier is injected into the iframe HTML and checked in both message directions. Frame names are escaped before rendering. The controller validates the requested IDs against the current selection and rejects duplicates, stale revisions, empty selections, and selections over 100 frames. Download requires a fresh revision acknowledgement.
+`src/ui.ts` runs in Figma's iframe. It owns order, the set of excluded frame IDs, language, settings, progress, cancellation, optimized bytes, and download links. Figma may relay host messages through multiple nested sandbox frames, so direct `MessageEvent.source === parent` checks are not reliable. A per-run channel identifier is injected into the iframe HTML and checked in both message directions. Frame names are escaped before rendering. The controller validates the requested IDs as a nonempty subset of the current selection and rejects duplicates, stale revisions, and requests over 100 frames. Excluded pages are never sent for native PDF export. Exclusion is session-local and pruned when an ID leaves the selection. Download requires a fresh revision acknowledgement.
 
 `src/pdf.ts` uses pdf-lib to inspect, transform, merge, and serialize PDFs. `src/raster.ts` uses the browser's Canvas API to resample pixels. `fflate` creates ZIP archives when merge is disabled. Everything is bundled into the iframe, including design icons. No network requests are needed at runtime.
 
@@ -25,7 +25,7 @@ Soft masks, patterns and annotation appearances protect only their reachable ima
 
 ## Cancellation and consistency
 
-The host's native export promise cannot be cancelled; the result is discarded if cancelled or stale. Browser work checks `AbortSignal` between operations and images. A large synchronous parse or ZIP step can delay cancellation. Results from old request IDs are ignored. Settings changes invalidate the result. Changes elsewhere on the current page also invalidate it conservatively.
+The host's native export promise cannot be cancelled; the result is discarded if cancelled or stale. Browser work checks `AbortSignal` between operations and images. A large synchronous parse or ZIP step can delay cancellation. Results from old request IDs are ignored. Settings, inclusion and order changes invalidate the result. Changes elsewhere on the current page also invalidate it conservatively.
 
 A browser-based preview is not proof of integration with Figma. Controller contract tests use a simulated Figma host; the release checklist separately requires native desktop import, selection, theme, PDF download and ZIP checks.
 
@@ -37,7 +37,7 @@ The iframe observes its content root with `ResizeObserver` and sends a height re
 
 `src/locales.json` is the single translation catalog. Count-based labels use placeholders instead of English plural rules. Tests enforce key and placeholder parity. English is the initial locale; valid explicit choices are saved in `figma.clientStorage`.
 
-Names of frames and output files are user content and are never translated. The theme follows Figma through `themeColors: true` and the `figma-dark` class. Design icons are local SVG assets exported from the approved PDF Light mockup. Previews are real frame thumbnails when available; the small placeholder page is used while they load.
+Names of frames and output files are user content and are never translated. The theme follows Figma through `themeColors: true` and the `figma-dark` class. Design icons are local SVG assets, including exports from the approved PDF Light mockup and the eye toggles. Previews are real frame thumbnails when available; the small placeholder page is used while they load.
 
 ## Build and dependencies
 

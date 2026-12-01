@@ -114,9 +114,9 @@ test("reorder, real PDF compression, cached download, and invalidation", async (
   await writeFile("test-results/optimized.pdf", output);
   await send(page, { type: "selection", revision: 2, frames });
   await expect(page.locator("#export")).toHaveText("Export PDF");
-  await page
-    .getByRole("button", { name: "Move down: 01 — Cover", exact: true })
-    .click();
+  await page.locator("#reorder-1").focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator("#reorder-1")).toBeFocused();
   await expect(page.locator(".frame-name").first()).toHaveText(
     "02 — Key findings",
   );
@@ -469,14 +469,12 @@ test("section export groups pages, restricts reordering to each PDF and download
   await expect(page.locator(".warning")).toHaveText(
     "Empty sections skipped: 1",
   );
-  await expect(
-    page.locator('.frame[data-id="2"] [data-move="1,2"]'),
-  ).toBeDisabled();
-  await page.locator('.frame[data-id="1"] [data-move="0,1"]').click();
+  await page.locator("#reorder-2").focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator(".frame-name").nth(1)).toHaveText(frames[1].name);
+  await page.locator("#reorder-1").dragTo(page.locator('.frame[data-id="2"]'));
   await expect(page.locator(".frame-name").first()).toHaveText(frames[1].name);
-  await page
-    .locator('.frame[data-id="2"]')
-    .dragTo(page.locator('.frame[data-id="3"]'));
+  await page.locator("#reorder-2").dragTo(page.locator('.frame[data-id="3"]'));
   await expect(page.locator(".frame-name").first()).toHaveText(frames[1].name);
   // Repeated selection notifications retain the user-defined order within groups.
   await send(page, {
@@ -608,3 +606,182 @@ test("empty sections, mixed selection and one-section output are represented wit
   await expect(page.locator("#by-section")).toHaveCount(0);
   await expect(page.locator(".frame")).toHaveCount(3);
 });
+
+test("eye toggles retain rows, update numbering and survive reordering and revisions", async ({
+  page,
+}) => {
+  await boot(page);
+  await send(page, { type: "selection", revision: 1, frames });
+  await expect(page.locator("[data-move]")).toHaveCount(0);
+  await page.locator("#include-1").click();
+  await expect(page.locator("#include-1")).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await expect(page.locator("#include-1")).toBeFocused();
+  await expect(page.locator(".frame")).toHaveCount(3);
+  await expect(page.locator(".page-number")).toHaveText(["—", "01", "02"]);
+  await expect(page.locator("#filename")).toHaveValue(
+    "White papers - 02 — Key findings",
+  );
+  await expect(page.locator(".footer")).toContainText("PDF: 1 · Pages: 2");
+  await page.locator("#reorder-1").dragTo(page.locator('.frame[data-id="3"]'));
+  await expect(page.locator(".frame-name").last()).toHaveText(frames[0].name);
+  await expect(page.locator("#include-1")).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await send(page, { type: "selection", revision: 2, frames });
+  await expect(page.locator("#include-1")).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await page.locator("#merge").click();
+  await expect(page.locator(".footer")).toContainText("PDF: 2 · Pages: 2");
+  await page.locator("#filename").fill("My report");
+  await page.locator("#include-2").click();
+  await expect(page.locator("#filename")).toHaveValue("My report");
+  await page.locator("#include-3").click();
+  await expect(page.locator(".footer")).toContainText("PDF: 0 · Pages: 0");
+  await expect(page.locator("#export")).toBeDisabled();
+  await expect(page.locator("#calculate")).toBeDisabled();
+  await expect(page.locator(".warning")).toHaveText(
+    "Include at least one page to export.",
+  );
+  for (const lang of Object.keys(catalog.locales)) {
+    await send(page, { type: "locale", locale: lang });
+    await expect(page.locator("#include-1")).toHaveAttribute(
+      "aria-label",
+      `${catalog.locales[lang as keyof typeof catalog.locales].includePage}: ${frames[0].name}`,
+    );
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(440);
+  }
+  await send(page, { type: "locale", locale: "en" });
+  await page.locator("#include-2").click();
+  await expect(page.locator("#export")).toBeEnabled();
+  await page.locator("html").evaluate((el) => el.classList.add("figma-dark"));
+  await page.screenshot({
+    path: "test-results/page-exclusion-dark.png",
+    fullPage: true,
+  });
+  // Removing a frame from selection clears its exclusion for a later selection.
+  await send(page, { type: "selection", revision: 3, frames: frames.slice(1) });
+  await send(page, { type: "selection", revision: 4, frames });
+  await expect(page.locator("#include-1")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.locator("#include-3")).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+});
+
+for (const mode of ["merged", "frames", "sections"] as const) {
+  test(`excluded pages are absent from actual ${mode} downloads and cached results reset`, async ({
+    page,
+  }) => {
+    await boot(page);
+    const selected = frames.map((f, i) => ({
+      ...f,
+      sectionId: i < 2 ? "A" : "B",
+      sectionName: i < 2 ? "Report" : "Appendix",
+    }));
+    await send(page, {
+      type: "selection",
+      revision: 1,
+      frames: mode === "sections" ? selected : frames,
+      ...(mode === "sections"
+        ? {
+            sections: [
+              { id: "A", name: "Report" },
+              { id: "B", name: "Appendix" },
+            ],
+          }
+        : {}),
+    });
+    if (mode === "frames") await page.locator("#merge").click();
+    // Entire second section is excluded; it must not produce an empty PDF.
+    await page.locator("#include-3").click();
+    await expect(page.locator(".footer")).toContainText(
+      `PDF: ${mode === "frames" ? 2 : 1} · Pages: 2`,
+    );
+    if (mode === "sections") {
+      await expect(page.locator(".section-heading small")).toHaveText([
+        "Pages: 2",
+        "Pages: 0",
+      ]);
+      await expect(page.locator(".filename")).toContainText(".pdf");
+    }
+    await page.locator("#export").click();
+    await page.waitForFunction(() =>
+      (window as any).requests.some((r: any) => r.type === "export"),
+    );
+    const request = await page.evaluate(() =>
+      (window as any).requests.findLast((r: any) => r.type === "export"),
+    );
+    expect(request.ids).toEqual(["1", "2"]);
+    await expect(page.locator("#include-1")).toBeDisabled();
+    const { PDFDocument } = await import("pdf-lib");
+    for (const [index, id] of request.ids.entries()) {
+      const doc = await PDFDocument.create();
+      doc.addPage([Number(id) * 100, 400]);
+      await send(page, {
+        type: "pdf",
+        request: request.request,
+        revision: 1,
+        index,
+        total: 2,
+        ...selected[index],
+        ...(mode === "sections"
+          ? {}
+          : { sectionId: undefined, sectionName: undefined }),
+        data: Array.from(await doc.save()),
+      });
+    }
+    await send(page, {
+      type: "exported",
+      request: request.request,
+      revision: 1,
+    });
+    await send(page, { type: "idle", request: request.request });
+    await expect(page.locator("#export")).toHaveText(
+      mode === "frames" ? "Download ZIP" : "Download PDF",
+    );
+    await page.locator("#export").click();
+    const pending = page.waitForEvent("download");
+    await send(page, {
+      type: "validated",
+      request: request.request,
+      revision: 1,
+    });
+    const bytes = new Uint8Array(
+      await readFile((await (await pending).path())!),
+    );
+    if (mode === "frames") {
+      const { unzipSync } = await import("fflate");
+      const files = Object.values(unzipSync(bytes));
+      expect(files).toHaveLength(2);
+      expect(
+        await Promise.all(
+          files.map(async (b) =>
+            (await PDFDocument.load(b)).getPage(0).getWidth(),
+          ),
+        ),
+      ).toEqual([100, 200]);
+    } else {
+      expect(
+        (await PDFDocument.load(bytes)).getPages().map((p) => p.getWidth()),
+      ).toEqual([100, 200]);
+    }
+    await expect(page.locator(".size")).not.toHaveText("—");
+    await page.locator("#include-3").click();
+    await expect(page.locator("#export")).toHaveText("Export PDF");
+    await expect(page.locator(".size")).toHaveText("—");
+    await expect(page.locator(".footer")).toContainText(
+      `PDF: ${mode === "frames" ? 3 : mode === "sections" ? 2 : 1} · Pages: 3`,
+    );
+  });
+}

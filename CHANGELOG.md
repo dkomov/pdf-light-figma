@@ -2,6 +2,18 @@
 
 Changes follow the spirit of Keep a Changelog. Versions follow Semantic Versioning; 0.x releases are previews.
 
+## 0.3.0 — 2026-12-01
+
+### Added
+
+- Eye toggles exclude or restore individual pages without removing them from the list or changing Figma layers. Counts, page numbers, filenames and calculated sizes use included pages only.
+- Page exclusion works with combined PDFs, individual PDFs and section exports. Fully excluded sections are skipped; an all-excluded selection cannot export.
+- Labels, tooltips and empty-export guidance in all nine languages.
+
+### Changed
+
+- Replaced up/down row buttons with the eye toggle. The six-dot handle supports drag-and-drop and keyboard ↑ / ↓, keeping focus after reordering.
+
 ## 0.2.0 — 2026-12-01
 
 ### Added

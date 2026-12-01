@@ -8,7 +8,7 @@ DESCRIPTION
 Export selected Figma frames as smaller PDFs, with control over image resolution, vector precision and page order.
 
 • Combine selected frames into one PDF, or download separate PDFs in a ZIP.
-• Reorder pages by dragging or using the arrow buttons.
+• Reorder pages with the six-dot handle. Use the eye to include or exclude pages from export.
 • Choose 288, 144 or 72 ppi for supported raster images. Smaller images are never upscaled.
 • Keep original vector coordinates, or choose light (0.01) or strong (0.1) optimization. Vector paths stay vector.
 • Calculate the actual download size before saving.

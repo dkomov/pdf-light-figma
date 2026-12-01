@@ -176,13 +176,14 @@ figma.ui.onmessage = async (message: unknown) => {
       send({ type: "error", request, code: "changed" });
       return;
     }
+    // The UI may exclude pages, but every requested page must still belong
+    // to the current selection; duplicates and stale revisions remain invalid.
     const ids = m.ids as string[],
       nodes = selected().frames;
     if (
       !ids.length ||
       ids.length > 100 ||
       new Set(ids).size !== ids.length ||
-      ids.length !== nodes.length ||
       ids.some((id) => !nodes.some((n) => n.node.id === id))
     ) {
       send({ type: "error", request, code: "selectionError" });
