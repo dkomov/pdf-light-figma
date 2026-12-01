@@ -1,8 +1,13 @@
 import catalog from "./locales.json";
-import { optimizePdf, combinePdfs, type Settings } from "./pdf";
+import { optimizePdf, type Settings } from "./pdf";
+import {
+  exportGroups,
+  packagePdfs,
+  type ExportMode,
+  type ExportPage,
+} from "./export";
 import { rasterize } from "./raster";
-import { filename, uniqueNames } from "./files";
-import { zipSync } from "fflate";
+import { filename } from "./files";
 import fileIcon from "./assets/file.svg";
 import heartIcon from "./assets/heart.svg";
 import refreshIcon from "./assets/refresh.svg";
@@ -11,7 +16,8 @@ import chevronIcon from "./assets/chevron.svg";
 import toggleIcon from "./assets/toggle.svg";
 type Locale = keyof typeof catalog.locales;
 type Key = keyof typeof catalog.locales.en;
-type Frame = { id: string; name: string; width: number; height: number };
+type Frame = ExportPage & { id: string; width: number; height: number };
+type Section = { id: string; name: string };
 type Prepared = {
   bytes: Uint8Array;
   before: number;
@@ -22,6 +28,8 @@ type Prepared = {
 const root = document.querySelector<HTMLElement>("#app")!;
 let locale: Locale = "en",
   frames: Frame[] = [],
+  sections: Section[] = [],
+  bySection = true,
   revision = 0,
   settings: Settings = { ppi: 144, digits: null, merge: true },
   title = "PDF Light",
@@ -35,7 +43,7 @@ let locale: Locale = "en",
   request = 0;
 let result: Prepared | undefined,
   abort: AbortController | undefined,
-  incoming: { name: string; bytes: Uint8Array }[] = [];
+  incoming: (ExportPage & { bytes: Uint8Array })[] = [];
 let dragId = "";
 const thumbs = new Map<string, string>();
 const channel = "__PDF_LIGHT_CHANNEL__";
@@ -78,11 +86,46 @@ function invalidate() {
 function updateTitle() {
   if (customTitle) return;
   title = filename(
-    [pageName, frames[0]?.name].filter(Boolean).join(" - "),
+    [
+      pageName,
+      sectionMode()
+        ? frames[0]?.sectionName || frames[0]?.name
+        : frames[0]?.name,
+    ]
+      .filter(Boolean)
+      .join(" - "),
   ).slice(0, -4);
 }
+function sectionMode() {
+  return sections.length > 0 && bySection;
+}
+function exportMode(): ExportMode {
+  return sectionMode() ? "sections" : settings.merge ? "merged" : "frames";
+}
+function singlePdf() {
+  return (
+    exportMode() === "merged" ||
+    (sectionMode() && exportGroups(frames, "sections", pageName).length === 1)
+  );
+}
+function groupFrames() {
+  if (!sectionMode()) return;
+  frames = [
+    ...sections.flatMap((s) => frames.filter((f) => f.sectionId === s.id)),
+    ...frames.filter((f) => !f.sectionId),
+  ];
+}
+function canMove(from: number, to: number) {
+  return (
+    from >= 0 &&
+    to >= 0 &&
+    from < frames.length &&
+    to < frames.length &&
+    (!sectionMode() || frames[from].sectionId === frames[to].sectionId)
+  );
+}
 function move(from: number, to: number) {
-  if (busy || hostBusy || to < 0 || to >= frames.length) return;
+  if (busy || hostBusy || !canMove(from, to)) return;
   const f = frames.splice(from, 1)[0];
   frames.splice(to, 0, f);
   updateTitle();
@@ -100,19 +143,40 @@ function render() {
     display: string[],
   ) =>
     `<div class="options" role="radiogroup" aria-label="${esc(t(group === "ppi" ? "raster" : "vector"))}">${values.map((v, i) => `<button class="option" role="radio" aria-checked="${settings[group] === v}" data-group="${group}" data-value="${v}" ${disabled ? "disabled" : ""}><strong>${display[i]}</strong><span>${esc(t(labels[i]))}</span></button>`).join("")}</div>`;
+  const pdf = singlePdf();
+  const groups = exportGroups(frames, exportMode(), pageName);
+  const emptySections = sections.filter(
+    (s) => !frames.some((f) => f.sectionId === s.id),
+  ).length;
+  const frameRow = (f: Frame, i: number, pageNumber: number) =>
+    `<div class="frame" draggable="${!disabled}" data-id="${esc(f.id)}">${icon(gripIcon)}${thumbs.has(f.id) ? `<img class="thumbnail" style="padding:0" alt="" src="${thumbs.get(f.id)}">` : '<span class="thumbnail" aria-hidden="true"><i></i><i></i><i></i></span>'}<div class="frame-label"><p class="frame-name">${esc(f.name)}</p><p class="muted">${Math.round(f.width)} × ${Math.round(f.height)} px</p></div><small>${String(pageNumber).padStart(2, "0")}</small><div class="reorder"><button data-move="${i},${i - 1}" aria-label="${esc(t("moveUp") + ": " + f.name)}" ${disabled || !canMove(i, i - 1) ? "disabled" : ""}>↑</button><button data-move="${i},${i + 1}" aria-label="${esc(t("moveDown") + ": " + f.name)}" ${disabled || !canMove(i, i + 1) ? "disabled" : ""}>↓</button></div></div>`;
+  const frameList = sectionMode()
+    ? [
+        ...sections.map((s) => {
+          const members = frames
+            .map((f, i) => ({ f, i }))
+            .filter(({ f }) => f.sectionId === s.id);
+          if (!members.length) return "";
+          return `<div class="section-group"><div class="section-heading"><h3>${esc(s.name)}</h3><small>${esc(t("sectionPages", { n: members.length }))}</small></div>${members.map(({ f, i }, n) => frameRow(f, i, n + 1)).join("")}</div>`;
+        }),
+        frames.some((f) => !f.sectionId)
+          ? `<div class="section-group"><div class="section-heading"><h3>${esc(t("standalone"))}</h3></div>${frames.map((f, i) => (f.sectionId ? "" : frameRow(f, i, 1))).join("")}</div>`
+          : "",
+      ].join("")
+    : frames.map((f, i) => frameRow(f, i, i + 1)).join("");
   root.innerHTML = `
  ${
    frames.length
-     ? `<div class="settings"><section><div class="heading"><h2>${esc(t("selected", { n: frames.length }))}</h2><small>${esc(t("page"))}</small></div><p class="muted order-hint">${esc(t("order"))}</p><div class="frames">${frames.map((f, i) => `<div class="frame" draggable="${!disabled}" data-id="${esc(f.id)}">${icon(gripIcon)}${thumbs.has(f.id) ? `<img class="thumbnail" style="padding:0" alt="" src="${thumbs.get(f.id)}">` : '<span class="thumbnail" aria-hidden="true"><i></i><i></i><i></i></span>'}<div class="frame-label"><p class="frame-name">${esc(f.name)}</p><p class="muted">${Math.round(f.width)} × ${Math.round(f.height)} px</p></div><small>${String(i + 1).padStart(2, "0")}</small><div class="reorder"><button data-move="${i},${i - 1}" aria-label="${esc(t("moveUp") + ": " + f.name)}" ${disabled || i === 0 ? "disabled" : ""}>↑</button><button data-move="${i},${i + 1}" aria-label="${esc(t("moveDown") + ": " + f.name)}" ${disabled || i === frames.length - 1 ? "disabled" : ""}>↓</button></div></div>`).join("")}</div></section>
- <section><div class="combine"><div><h2 id="merge-label">${esc(t("merge"))}</h2><small>${esc(t("mergeHint"))}</small></div><button class="toggle" id="merge" role="switch" aria-labelledby="merge-label" aria-checked="${settings.merge}" ${disabled ? "disabled" : ""}><img src="${esc(toggleIcon)}" alt=""></button></div><label class="filename">${icon(fileIcon)}<input id="filename" aria-label="${esc(t("filename"))}" value="${esc(title)}" maxlength="120" ${disabled ? "disabled" : ""}><span class="muted">${settings.merge ? ".pdf" : ".zip"}</span></label>${settings.merge ? "" : `<p class="muted setting-hint">${esc(t("zipHint"))}</p>`}</section>
+     ? `<div class="settings"><section><div class="heading"><h2>${esc(t(sections.length ? "sectionsSelected" : "selected", { n: sections.length || frames.length }))}</h2><small>${esc(t("page"))}</small></div><p class="muted order-hint">${esc(t(sectionMode() ? "sectionOrder" : "order"))}</p><div class="frames">${frameList}</div></section>
+ <section>${sections.length ? `<div class="combine section-toggle"><div><h2 id="sections-label">${esc(t("bySection"))}</h2><small>${esc(t("bySectionHint"))}</small></div><button class="toggle" id="by-section" role="switch" aria-labelledby="sections-label" aria-checked="${bySection}" ${disabled ? "disabled" : ""}><img src="${esc(toggleIcon)}" alt=""></button></div>` : ""}${sectionMode() ? "" : `<div class="combine"><div><h2 id="merge-label">${esc(t("merge"))}</h2><small>${esc(t("mergeHint"))}</small></div><button class="toggle" id="merge" role="switch" aria-labelledby="merge-label" aria-checked="${settings.merge}" ${disabled ? "disabled" : ""}><img src="${esc(toggleIcon)}" alt=""></button></div>`}<label class="filename">${icon(fileIcon)}<input id="filename" aria-label="${esc(t("filename"))}" value="${esc(title)}" maxlength="120" ${disabled ? "disabled" : ""}><span class="muted">${pdf ? ".pdf" : ".zip"}</span></label>${pdf ? "" : `<p class="muted setting-hint">${esc(t("zipHint"))}</p>`}</section>
  <section><div class="heading"><h2>${esc(t("raster"))}</h2><small>${esc(t("resolution"))}</small></div>${choices("ppi", [288, 144, 72], ["high", "medium", "low"], ["288 ppi", "144 ppi", "72 ppi"])}<p class="muted setting-hint">${esc(t("rasterHint"))}</p></section>
  <section><div class="heading"><h2>${esc(t("vector"))}</h2><small>${esc(t("precision"))}</small></div>${choices("digits", [null, 2, 1], ["original", "mild", "strong"], ["0.001", "0.01", "0.1"])}<p class="muted setting-hint">${esc(t("vectorHint"))}</p></section></div>`
      : `<section class="empty"><div class="empty-mark" aria-hidden="true">#</div><h2>${esc(t("emptyTitle"))}</h2><p>${esc(t("emptyBody"))}</p><small><strong>Shift</strong> ${esc(t("emptyShift"))}</small></section>`
  }
  <footer class="summary"><div class="estimate"><div><p class="muted">${esc(t(result ? "actualSize" : "estimated"))}</p><div class="figures"><span class="size">${result ? size(result.bytes.length) : "—"}</span>${result ? `<small>${esc(t("before", { size: size(result.before) }))}</small>` : ""}</div></div>${frames.length ? `<button class="calculate" id="calculate" ${disabled ? "disabled" : ""}>${icon(refreshIcon)}${esc(t("calculate"))}</button>` : ""}</div>
  <div class="status" role="status" aria-live="polite">${status ? esc(t(status)) : ""}</div>${busy ? `<div class="progress" role="progressbar" aria-label="${esc(t("busy"))}" aria-valuenow="${Math.round(progress * 100)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${progress * 100}%"></span></div><button class="cancel" id="cancel">${esc(t("cancel"))}</button>` : ""}
- ${result?.skipped ? `<p class="warning">${esc(t("partial"))}</p>` : ""}<button class="primary" id="export" ${!frames.length || disabled ? "disabled" : ""}>${esc(t(result ? "download" : "export"))}${result ? " " + (settings.merge ? "PDF" : "ZIP") : ""}</button>
- ${!frames.length ? `<p class="muted" style="text-align:center">${esc(t("emptyHelp"))}</p>` : ""}<div class="footer"><button class="thanks" id="thanks">${icon(heartIcon)}${esc(t("thanks"))}</button><span>${frames.length ? esc(t("pages", { files: settings.merge ? 1 : frames.length, n: frames.length })) : ""}</span><button class="language" id="language" aria-label="${esc(t("language"))}" aria-haspopup="listbox" aria-expanded="${menu}">${catalog.locales[locale].code}${icon(chevronIcon)}</button>${
+ ${result?.skipped ? `<p class="warning">${esc(t("partial"))}</p>` : ""}<button class="primary" id="export" ${!frames.length || disabled ? "disabled" : ""}>${esc(t(result ? "download" : "export"))}${result ? " " + (result.merge ? "PDF" : "ZIP") : ""}</button>
+ ${emptySections ? `<p class="warning">${esc(t("emptySections", { n: emptySections }))}</p>` : ""}${!frames.length ? `<p class="muted" style="text-align:center">${esc(t("emptyHelp"))}</p>` : ""}<div class="footer"><button class="thanks" id="thanks">${icon(heartIcon)}${esc(t("thanks"))}</button><span>${frames.length ? esc(t("pages", { files: groups.length, n: frames.length })) : ""}</span><button class="language" id="language" aria-label="${esc(t("language"))}" aria-haspopup="listbox" aria-expanded="${menu}">${catalog.locales[locale].code}${icon(chevronIcon)}</button>${
    menu
      ? `<div class="language-menu"><h2>${esc(t("language"))}</h2><div role="listbox" aria-label="${esc(t("language"))}">${Object.entries(
          catalog.locales,
@@ -162,6 +226,15 @@ function render() {
       title = (e.target as HTMLInputElement).value;
       customTitle = !!title.trim();
       updateTitle();
+    });
+  root
+    .querySelector<HTMLButtonElement>("#by-section")
+    ?.addEventListener("click", () => {
+      bySection = !bySection;
+      groupFrames();
+      updateTitle();
+      invalidate();
+      render();
     });
   root
     .querySelector<HTMLButtonElement>("#merge")
@@ -228,6 +301,8 @@ function prepare() {
 async function process(job: number) {
   const controller = abort!,
     chosen = { ...settings },
+    mode = exportMode(),
+    chosenPage = pageName,
     source = incoming;
   incoming = [];
   let skipped = 0;
@@ -247,21 +322,22 @@ async function process(job: number) {
       render();
       await new Promise((r) => setTimeout(r, 0));
     }
-    const before = chosen.merge
-      ? (await combinePdfs(source.map((s) => s.bytes))).length
-      : source.reduce((n, s) => n + s.bytes.length, 0);
-    controller.signal.throwIfAborted();
-    let data: Uint8Array;
-    if (chosen.merge) data = await combinePdfs(optimized);
-    else {
-      const names = uniqueNames(source.map((s) => s.name));
-      const entries: Record<string, Uint8Array> = Object.create(null);
-      optimized.forEach((v, i) => (entries[names[i]] = v));
-      data = zipSync(entries, { level: 0 });
-    }
-    controller.signal.throwIfAborted();
+    const packaged = await packagePdfs(
+      source,
+      source.map((s) => s.bytes),
+      optimized,
+      mode,
+      chosenPage,
+      controller.signal,
+    );
     if (job !== request) return;
-    result = { bytes: data, before, skipped, revision, merge: chosen.merge };
+    result = {
+      bytes: packaged.bytes,
+      before: packaged.before,
+      skipped,
+      revision,
+      merge: packaged.singlePdf,
+    };
     busy = false;
     progress = 1;
     status = "done";
@@ -300,6 +376,9 @@ window.addEventListener("message", (event) => {
     render();
   } else if (m.type === "selection") {
     const old = frames;
+    const hadSections = sections.length > 0;
+    sections = Array.isArray(m.sections) ? m.sections : [];
+    if (!hadSections && sections.length) bySection = true;
     invalidate();
     revision = m.revision;
     pageName = typeof m.pageName === "string" ? m.pageName : "";
@@ -310,6 +389,7 @@ window.addEventListener("message", (event) => {
         .map((f) => next.find((n) => n.id === f.id)!),
       ...next.filter((n) => !old.some((f) => f.id === n.id)),
     ];
+    groupFrames();
     updateTitle();
     for (const url of thumbs.values()) URL.revokeObjectURL(url);
     thumbs.clear();
@@ -330,7 +410,12 @@ window.addEventListener("message", (event) => {
     render();
   } else if (m.request === request) {
     if (m.type === "pdf" && busy && m.revision === revision) {
-      incoming[m.index] = { name: m.name, bytes: new Uint8Array(m.data) };
+      incoming[m.index] = {
+        name: m.name,
+        sectionId: m.sectionId,
+        sectionName: m.sectionName,
+        bytes: new Uint8Array(m.data),
+      };
       progress = (0.4 * (m.index + 1)) / m.total;
       render();
     } else if (m.type === "exported" && busy && m.revision === revision)

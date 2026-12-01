@@ -13,29 +13,89 @@ let revision = 0,
   cancelled = false;
 const send = (message: Record<string, unknown>) =>
   figma.ui.postMessage({ ...message, channel });
+type SelectedFrame = {
+  node: FrameNode;
+  sectionId?: string;
+  sectionName?: string;
+};
 function selected() {
-  return figma.currentPage.selection.filter(
-    (n): n is FrameNode => n.type === "FRAME",
+  const selection = figma.currentPage.selection;
+  const selectedSections = selection.filter(
+    (n): n is SectionNode => n.type === "SECTION",
   );
+  const selectedSectionIds = new Set(selectedSections.map((n) => n.id));
+  const covered = (node: SceneNode) => {
+    let parent = node.parent;
+    while (parent && parent.type !== "PAGE") {
+      if (selectedSectionIds.has(parent.id)) return true;
+      parent = parent.parent;
+    }
+    return false;
+  };
+  // Selecting a section and one of its descendants must never duplicate pages.
+  const sections = selectedSections.filter((n) => !covered(n));
+  const position = (n: SceneNode) =>
+    n.absoluteBoundingBox ?? { x: n.x, y: n.y };
+  const visualOrder = (a: SceneNode, b: SceneNode) => {
+    const pa = position(a),
+      pb = position(b);
+    return pa.y - pb.y || pa.x - pb.x || a.id.localeCompare(b.id);
+  };
+  sections.sort(visualOrder);
+  const frames: SelectedFrame[] = [];
+  for (const section of sections) {
+    const pages: FrameNode[] = [];
+    const pending: SceneNode[] =
+      section.visible === false ? [] : [...section.children];
+    while (pending.length) {
+      const n = pending.pop()!;
+      if (n.visible === false) continue;
+      if (n.type === "FRAME") pages.push(n);
+      // Stop at page frames: their layout frames/components are page contents.
+      else if (n.type === "SECTION" || n.type === "GROUP")
+        pending.push(...n.children);
+    }
+    pages.sort(visualOrder);
+    frames.push(
+      ...pages.map((node) => ({
+        node,
+        sectionId: section.id,
+        sectionName: section.name,
+      })),
+    );
+  }
+  frames.push(
+    ...selection
+      .filter((n): n is FrameNode => n.type === "FRAME" && !covered(n))
+      .map((node) => ({ node })),
+  );
+  return {
+    frames,
+    sections: sections.map((n) => ({ id: n.id, name: n.name })),
+  };
 }
 let thumbnailTimer: ReturnType<typeof setTimeout> | undefined;
 function selection() {
   revision++;
+  const current = selected();
   send({
     type: "selection",
     revision,
     pageName: figma.currentPage.name,
-    frames: selected().map((n) => ({
-      id: n.id,
-      name: n.name,
-      width: n.width,
-      height: n.height,
+    sections: current.sections,
+    frames: current.frames.map(({ node, sectionId, sectionName }) => ({
+      id: node.id,
+      name: node.name,
+      width: node.width,
+      height: node.height,
+      sectionId,
+      sectionName,
     })),
   });
   clearTimeout(thumbnailTimer);
   const rev = revision;
   thumbnailTimer = setTimeout(async () => {
-    for (const n of selected().slice(0, 40)) {
+    for (const { node: n } of current.frames.slice(0, 40)) {
       if (rev !== revision || exporting) return;
       try {
         const data = await n.exportAsync({
@@ -117,13 +177,13 @@ figma.ui.onmessage = async (message: unknown) => {
       return;
     }
     const ids = m.ids as string[],
-      nodes = selected();
+      nodes = selected().frames;
     if (
       !ids.length ||
       ids.length > 100 ||
       new Set(ids).size !== ids.length ||
       ids.length !== nodes.length ||
-      ids.some((id) => !nodes.some((n) => n.id === id))
+      ids.some((id) => !nodes.some((n) => n.node.id === id))
     ) {
       send({ type: "error", request, code: "selectionError" });
       return;
@@ -134,7 +194,9 @@ figma.ui.onmessage = async (message: unknown) => {
     try {
       for (let i = 0; i < ids.length; i++) {
         if (cancelled || rev !== revision) throw new Error("changed");
-        const node = nodes.find((n) => n.id === ids[i])!;
+        const { node, sectionId, sectionName } = nodes.find(
+          (n) => n.node.id === ids[i],
+        )!;
         const data = await node.exportAsync({
           format: "PDF",
           contentsOnly: true,
@@ -150,6 +212,8 @@ figma.ui.onmessage = async (message: unknown) => {
           index: i,
           total: ids.length,
           name: node.name,
+          sectionId,
+          sectionName,
           data,
         });
       }

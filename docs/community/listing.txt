@@ -1,0 +1,39 @@
+NAME
+PDF Light
+
+TAGLINE
+Export selected frames as smaller PDFs
+
+DESCRIPTION
+Export selected Figma frames as smaller PDFs, with control over image resolution, vector precision and page order.
+
+• Combine selected frames into one PDF, or download separate PDFs in a ZIP.
+• Reorder pages by dragging or using the arrow buttons.
+• Choose 288, 144 or 72 ppi for supported raster images. Smaller images are never upscaled.
+• Keep original vector coordinates, or choose light (0.01) or strong (0.1) optimization. Vector paths stay vector.
+• Calculate the actual download size before saving.
+• Name exports automatically using the page and first frame names, or enter your own name.
+• Light and dark themes, plus nine interface languages: English, Russian, German, French, Spanish, Italian, Chinese, Japanese and Korean.
+
+How to use
+1. Select frames on the current page and run PDF Light.
+2. Arrange the pages and choose your export settings.
+3. Click Calculate or Export PDF, then Download PDF or Download ZIP.
+
+Private by design
+PDF processing stays on your device. No document uploads, analytics, account or backend. Only your language preference is remembered. The optional Say thanks button opens PayPal in your browser.
+
+Results depend on your document. Unsupported images are kept intact; stronger optimization can change appearance, so check important exports before sharing.
+
+Free and open source under the MIT license.
+Source code: https://github.com/dkomov/pdf-light-figma
+Support and feature requests: https://github.com/dkomov/pdf-light-figma/issues
+
+CATEGORY
+Import & export
+
+TAGS
+PDF, Vector, Export, Compression, Optimization
+
+SUPPORT
+https://github.com/dkomov/pdf-light-figma/issues
