@@ -47,8 +47,12 @@ test("all languages, dark mode, empty state and keyboard language switching", as
     await send(page, { type: "locale", locale: lang });
     await expect(page.locator("html")).toHaveAttribute("lang", lang);
     expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBe(440);
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+      ),
+    ).toBe(0);
     expect(
       await page
         .locator(".option")
@@ -289,7 +293,7 @@ test("window follows content height when frames are added and removed", async ({
   await expect
     .poll(async () => {
       const s = await measured();
-      return s.requested === s.height;
+      return s.requested === Math.min(650, s.height);
     })
     .toBe(true);
   const one = await measured();
@@ -297,7 +301,7 @@ test("window follows content height when frames are added and removed", async ({
   await expect
     .poll(async () => {
       const s = await measured();
-      return s.requested === s.height && s.height > one.height;
+      return s.requested === Math.min(650, s.height) && s.height > one.height;
     })
     .toBe(true);
   await send(page, {
@@ -308,7 +312,9 @@ test("window follows content height when frames are added and removed", async ({
   await expect
     .poll(async () => {
       const s = await measured();
-      return s.requested === one.height && s.height === one.height;
+      return (
+        s.requested === Math.min(650, one.height) && s.height === one.height
+      );
     })
     .toBe(true);
   await expect(page.locator("header,#close")).toHaveCount(0);
@@ -487,8 +493,12 @@ test("section export groups pages, restricts reordering to each PDF and download
   for (const locale of Object.keys(catalog.locales)) {
     await send(page, { type: "locale", locale });
     expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBe(440);
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+      ),
+    ).toBe(0);
     await expect(page.locator("#by-section")).toHaveAttribute(
       "aria-checked",
       "true",
@@ -655,8 +665,12 @@ test("eye toggles retain rows, update numbering and survive reordering and revis
       `${catalog.locales[lang as keyof typeof catalog.locales].includePage}: ${frames[0].name}`,
     );
     expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBe(440);
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+      ),
+    ).toBe(0);
   }
   await send(page, { type: "locale", locale: "en" });
   await page.locator("#include-2").click();
@@ -785,3 +799,124 @@ for (const mode of ["merged", "frames", "sections"] as const) {
     );
   });
 }
+
+test("eye toggles and thumbnail updates preserve a long list and window scroll position", async ({
+  page,
+}) => {
+  await boot(page);
+  const many = Array.from({ length: 30 }, (_, i) => ({
+    ...frames[0],
+    id: String(i + 1),
+    name: `Page ${i + 1}`,
+  }));
+  await send(page, { type: "selection", revision: 1, frames: many });
+  const list = page.locator(".frames");
+  await list.evaluate((el) => {
+    el.scrollTop = 850;
+  });
+  await page.evaluate(() => window.scrollTo(0, 60));
+  const before = await page.evaluate(() => ({
+    list: document.querySelector(".frames")!.scrollTop,
+    window: window.scrollY,
+  }));
+  expect(before.list).toBeGreaterThan(500);
+  expect(before.window).toBeGreaterThan(0);
+  // A real click near the bottom of the scrolled list (no scripted click).
+  await page.locator("#include-19").click();
+  await expect(page.locator("#include-19")).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  const position = () =>
+    page.evaluate(() => ({
+      list: document.querySelector(".frames")!.scrollTop,
+      window: window.scrollY,
+    }));
+  await expect.poll(position).toEqual(before);
+  await expect(page.locator("#include-19")).toBeFocused();
+  await page.locator("#include-19").click();
+  await expect(page.locator("#include-19")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect.poll(position).toEqual(before);
+  await send(page, { type: "thumbnail", revision: 1, id: "19", data: [] });
+  await expect(page.locator('.frame[data-id="19"] img.thumbnail')).toHaveCount(
+    1,
+  );
+  await expect.poll(position).toEqual(before);
+  await send(page, { type: "locale", locale: "ru" });
+  await expect(page.locator("html")).toHaveAttribute("lang", "ru");
+  await expect.poll(position).toEqual(before);
+  await page.locator("html").evaluate((el) => el.classList.add("figma-dark"));
+  await page.screenshot({ path: "test-results/scroll-position-dark.png" });
+});
+
+test("4:5 window has reserved visible scrollbars in both themes and fits short screens", async ({
+  page,
+}) => {
+  await boot(page);
+  await page.evaluate(() =>
+    Object.defineProperty(window.screen, "availHeight", {
+      value: 1400,
+      configurable: true,
+    }),
+  );
+  await send(page, {
+    type: "selection",
+    revision: 1,
+    frames: Array.from({ length: 12 }, (_, i) => ({
+      ...frames[0],
+      id: String(i),
+      name: `Page ${i}`,
+    })),
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window as any).requests
+            .filter((m: any) => m.type === "resize")
+            .slice(-1)[0]?.height,
+      ),
+    )
+    .toBe(650);
+  for (const dark of [false, true]) {
+    await page
+      .locator("html")
+      .evaluate((el, dark) => el.classList.toggle("figma-dark", dark), dark);
+    for (const selector of ["html", ".frames"]) {
+      const metrics = await page.locator(selector).evaluate((el) => ({
+        overflow: getComputedStyle(el).overflowY,
+        bar: getComputedStyle(el, "::-webkit-scrollbar").width,
+        thumb: getComputedStyle(el, "::-webkit-scrollbar-thumb")
+          .backgroundColor,
+        gutter:
+          el === document.documentElement
+            ? window.innerWidth - el.clientWidth
+            : (el as HTMLElement).offsetWidth - el.clientWidth,
+      }));
+      expect(metrics.overflow).toBe("scroll");
+      expect(metrics.bar).toBe("10px");
+      expect(metrics.gutter).toBe(10);
+      expect(metrics.thumb).not.toBe("rgba(0, 0, 0, 0)");
+    }
+  }
+  await page.evaluate(() => {
+    Object.defineProperty(window.screen, "availHeight", {
+      value: 720,
+      configurable: true,
+    });
+    window.dispatchEvent(new Event("resize"));
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window as any).requests
+            .filter((m: any) => m.type === "resize")
+            .slice(-1)[0]?.height,
+      ),
+    )
+    .toBe(560);
+});

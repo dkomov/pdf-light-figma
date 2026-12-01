@@ -2,6 +2,17 @@
 
 Changes follow the spirit of Keep a Changelog. Versions follow Semantic Versioning; 0.x releases are previews.
 
+## 0.3.1 — 2026-12-01
+
+### Fixed
+
+- Preserve page-list and window scroll positions when eye toggles, thumbnails or other interface updates rebuild the content.
+
+### Changed
+
+- Widened the window to 520 px and capped its height at 650 px for a 4:5 layout. Short content and smaller screens can still reduce its height.
+- Visible, themed scrollbars with reserved space on the right of both the window and the page list, including on macOS with automatically hidden system scrollbars.
+
 ## 0.3.0 — 2026-12-01
 
 ### Added

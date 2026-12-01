@@ -35,6 +35,30 @@
 * {
   box-sizing: border-box;
 }
+/* Explicit non-overlay scrollbars stay visible on macOS, regardless of
+   the system's automatic scrollbar hiding preference. */
+html,
+.frames {
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+}
+html::-webkit-scrollbar,
+.frames::-webkit-scrollbar {
+  display: block;
+  width: 10px;
+}
+html::-webkit-scrollbar-track,
+.frames::-webkit-scrollbar-track {
+  background: var(--soft);
+  border-radius: 5px;
+}
+html::-webkit-scrollbar-thumb,
+.frames::-webkit-scrollbar-thumb {
+  background: var(--muted);
+  border: 2px solid var(--soft);
+  border-radius: 5px;
+  min-height: 28px;
+}
 body {
   margin: 0;
   background: var(--base);
@@ -123,7 +147,7 @@ small {
   flex-direction: column;
   gap: 4px;
   max-height: 280px;
-  overflow: auto;
+  overflow-x: hidden;
 }
 .frame {
   background: var(--soft);
