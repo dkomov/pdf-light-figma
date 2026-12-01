@@ -2,6 +2,13 @@
 
 Changes follow the spirit of Keep a Changelog. Versions follow Semantic Versioning; 0.x releases are previews.
 
+## 0.3.2 — 2026-12-01
+
+### Changed
+
+- Visually separated the scrollable page list from the plugin window using a bordered, inset panel with distinct light/dark backgrounds.
+- Added a 10 px gap between page cards and the list scrollbar, plus padding around the panel contents.
+
 ## 0.3.1 — 2026-12-01
 
 ### Fixed

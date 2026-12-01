@@ -4,7 +4,7 @@
 
 Export selected Figma frames as smaller PDFs, with control over image resolution and vector precision. A small, local-first, open-source companion to [PDF Light for macOS](https://github.com/dkomov/pdf-light).
 
-**Developer preview · v0.3.1 · MIT.** The PDF engine and browser interface are tested automatically. Selection loading has been verified in Figma desktop; the complete export acceptance checklist remains in progress before a stable release.
+**Developer preview · v0.3.2 · MIT.** The PDF engine and browser interface are tested automatically. Selection loading has been verified in Figma desktop; the complete export acceptance checklist remains in progress before a stable release.
 
 <p><img src="docs/ui-light.png" alt="PDF Light export settings in light mode" width="360"> <img src="docs/ui-dark.png" alt="PDF Light export settings in dark mode" width="360"></p>
 
@@ -22,7 +22,7 @@ Export selected Figma frames as smaller PDFs, with control over image resolution
 
 ## Install the preview
 
-1. Download `pdf-light-figma-0.3.1.zip` from [Releases](https://github.com/dkomov/pdf-light-figma/releases) and extract it.
+1. Download `pdf-light-figma-0.3.2.zip` from [Releases](https://github.com/dkomov/pdf-light-figma/releases) and extract it.
 2. Open a design file in **Figma desktop**.
 3. Choose **Plugins → Development → Import plugin from manifest…**, then select the extracted `manifest.json`.
 4. Run **PDF Light** from the Development menu and select frames or sections.
@@ -35,7 +35,7 @@ Click **Calculate** or **Export PDF** to prepare the output. Once the size appea
 
 ## Include or exclude pages
 
-The window is 520 px wide and up to 650 px tall (4:5), shrinking for shorter content or limited screen space. Scrollbars remain visible on the right of the window and the page list in both themes.
+The window is 520 px wide and up to 650 px tall (4:5), shrinking for shorter content or limited screen space. Scrollbars remain visible on the right of the window and the page list in both themes. The page list sits in a separate bordered panel, with space between its cards and scrollbar.
 
 Click the eye beside a page to exclude it from the download. The row stays in the list, dimmed with a crossed-out eye; click again to include it. Only included pages receive page numbers and contribute to the PDF count and calculated size. Changing inclusion clears the previously calculated result. The automatic filename follows the first included page or section; a name you entered stays unchanged.
 
