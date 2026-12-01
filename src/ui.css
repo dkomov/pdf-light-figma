@@ -8,6 +8,8 @@
   color-scheme: light;
   --base: #fff;
   --soft: #f7f6f2;
+  --page-panel: #f1f0ec;
+  --page-card: #fff;
   --text: #25252b;
   --muted: #72727c;
   --border: #e5e4e9;
@@ -22,6 +24,8 @@
   color-scheme: dark;
   --base: #222226;
   --soft: #2c2c32;
+  --page-panel: #19191d;
+  --page-card: #2c2c32;
   --text: #f0eff4;
   --muted: #b1afbc;
   --border: #42414a;
@@ -142,15 +146,28 @@ small {
 .order-hint {
   margin-bottom: 8px;
 }
+.frames-panel {
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--page-panel);
+}
 .frames {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
+  padding-right: 10px;
   max-height: 280px;
   overflow-x: hidden;
 }
+.frames::-webkit-scrollbar-track {
+  background: var(--page-panel);
+}
+.frames::-webkit-scrollbar-thumb {
+  border-color: var(--page-panel);
+}
 .frame {
-  background: var(--soft);
+  background: var(--page-card);
   display: flex;
   gap: 10px;
   align-items: center;
