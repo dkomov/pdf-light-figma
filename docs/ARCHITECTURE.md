@@ -2,13 +2,23 @@
 
 ## Runtime boundaries
 
-`src/code.ts` runs in Figma's plugin sandbox. It reads selection and exports each selected FRAME using `exportAsync({ format: 'PDF', contentsOnly: true, colorProfile: 'SRGB' })`. It never edits, clones, deletes, or inserts document nodes. Current-page `nodechange`, `selectionchange`, and `currentpagechange` events increment a revision and invalidate the UI's cached result. PNG thumbnails are read-only exports, limited to the first 40 frames.
+`src/code.ts` runs in Figma's plugin sandbox. It reads selection and exports each selected FRAME using `exportAsync({ format: 'PDF', contentsOnly: true, colorProfile: 'SRGB' })`. The export path never edits document nodes. The import path delegates to `src/import-host.ts` and creates only its new section and descendants; incomplete imports remove that section. Current-page `nodechange`, `selectionchange`, and `currentpagechange` events increment a revision and invalidate the UI's cached result. PNG thumbnails are read-only exports, limited to the first 40 frames.
 
 `src/ui.ts` runs in Figma's iframe. It owns order, the set of excluded frame IDs, language, settings, progress, cancellation, optimized bytes, and download links. Figma may relay host messages through multiple nested sandbox frames, so direct `MessageEvent.source === parent` checks are not reliable. A per-run channel identifier is injected into the iframe HTML and checked in both message directions. Frame names are escaped before rendering. The controller validates the requested IDs as a nonempty subset of the current selection and rejects duplicates, stale revisions, and requests over 100 frames. Excluded pages are never sent for native PDF export. Exclusion is session-local and pruned when an ID leaves the selection. Download requires a fresh revision acknowledgement.
 
 `src/pdf.ts` uses pdf-lib to inspect, transform, merge, and serialize PDFs. `src/raster.ts` uses the browser's Canvas API to resample pixels. `fflate` creates ZIP archives when merge is disabled. Everything is bundled into the iframe, including design icons. No network requests are needed at runtime.
 
-## PDF pipeline
+## Import pipeline
+
+`src/import-ui.ts` owns file/password input, previews, page selection, progress and host acknowledgements. `src/import-pdf.ts` uses pinned PDF.js 6.5.438 with its bundled main-thread worker handler; it does not fetch a worker script or use a backend. A build-time resource map supplies CMaps, standard fonts and wasm decoder bytes through `LocalDataFactory`. PDF JavaScript actions are never requested or executed.
+
+Each selected page is rendered first to resolve font/image resources and retain a fallback. The PDF.js operator list is translated into a bounded serializable model: SVG path paints, native-image bytes and transforms, and editable text runs with Unicode, font names, color, baseline position and spacing. PDF.js operator formats are version-specific; the dependency is pinned and covered by fixtures. Clipping is carried as SVG masks. Supported operations retain paint order. Unsupported operators/effects discard that page's partial model and replace it with a rendered image, reported by page number. Fallback is deliberately page-wide; isolated rasterization of arbitrary blend groups is not implemented.
+
+`src/import-host.ts` validates payload bounds, matches available fonts and builds Figma nodes inside a transaction-owned section. Begin/page/finish messages use a per-run channel, job IDs and sequential acknowledgements. Import/export cannot run concurrently. Cancellation, target-page change and errors remove the incomplete section and restore the prior selection when still on the same page. Font substitutions are reported. Import mutations suppress export selection notifications until the transaction finishes. Image data is sent as typed byte arrays to avoid number-array memory amplification.
+
+Limits: 50 MB input, 50 PDF pages, 16,000 pt maximum page side, 1500 editable paints/page, 16 MP / 8192 px render cap and bounded host payloads. Parsing can still be CPU-intensive; cancellation is cooperative between operations and interrupts rendering, but cannot preempt arbitrary synchronous parser work. Fonts embedded in the PDF render previews; editable Figma text requires an available font. Baseline/spacing reconstruction is approximate and no paragraph, component or auto-layout semantics are claimed.
+
+## PDF export pipeline
 
 1. Resolve selected sections into visible page frames by walking sections/groups and stopping at each frame. Deduplicate selected descendants of selected sections; preserve section IDs/names in selection and PDF messages. Export one native PDF per resolved frame, in requested order. Abort subsequent exports if the document revision changes.
 2. Parse page content streams and follow nested Form XObjects. Track `q`, `Q`, `cm`, image `Do` operations, and form matrices to compute image placement in PDF points.
@@ -41,7 +51,7 @@ Names of frames and output files are user content and are never translated. The 
 
 ## Build and dependencies
 
-TypeScript, vanilla DOM/CSS, esbuild, pdf-lib, fflate. No framework runtime, external font requests, or service process. npm's lockfile pins transitive versions. CI runs type checking, PDF/controller tests, browser checks, formatting, build, and package generation. Runtime dependency notices ship with the archive.
+TypeScript, vanilla DOM/CSS, esbuild, pdf-lib, PDF.js and fflate. No framework runtime, external font requests, or service process. npm's lockfile pins transitive versions. CI runs type checking, PDF/controller tests, browser checks, formatting, build, and package generation. Runtime dependency notices ship with the archive.
 
 ## Future work
 

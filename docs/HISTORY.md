@@ -16,3 +16,7 @@ The interface expanded to nine languages with English as the default. A compact 
 - Start as an MIT-licensed developer preview, with public tests and a separate native acceptance checklist.
 
 This repository is the Figma implementation. The macOS app's native rendering checks and compatibility repairs have not all been ported to the plugin.
+
+## Importing PDFs — December 2026
+
+The next request was to bring existing PDFs back into Figma for editing. This introduced a separate import engine rather than reversing the export optimizer. The first implementation adds local previews and page selection, translates supported PDF drawing operations into native layers, and keeps unsupported pages as images with an explicit report. Font substitution and layout reconstruction limits are exposed rather than hidden.

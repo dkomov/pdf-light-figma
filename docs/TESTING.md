@@ -52,3 +52,13 @@ These new interactions are automatically verified; their native Figma acceptance
 ## Scroll and window regression verification (0.3.1)
 
 Browser checks scroll a 30-page list, toggle a visible eye twice, deliver a thumbnail and change language, verifying that both nested-list and document scroll offsets remain unchanged. Layout checks verify the 650 px height cap, reduced height on a shorter screen, reserved 10 px scrollbar gutters and opaque thumbs in light/dark themes. Native Figma verification of the new sizing remains pending.
+
+## PDF import verification (0.4.0)
+
+Browser checks exercise the production bundle with synthetic PDFs: separate text/vector/image layers, page selection, rotated page dimensions, whole-page fallback, invalid-file recovery, cancellation, all nine locales, clipping masks and character spacing, Cyrillic text from an embedded subset font, and encrypted PDFs with wrong-password retry. An opaque sandbox iframe test verifies offline previews without Web Crypto. Runtime HTTP requests are checked in the basic import test. Host tests verify transactional creation, font reporting, invalid transforms, sequential pages, cancellation during font loading and target-page changes.
+
+Native Figma API validation imported a synthetic page as an image rectangle, editable text and vector paths, and another as editable text with a clipping mask and spacing. Helvetica was unavailable in that environment and correctly reported as replaced by Inter. The temporary verification sections were removed after visual inspection. This validates native layer creation, not the entire desktop file-picker workflow.
+
+A local two-page Figma export completed the browser import path with both pages retained as images. Its soft masks, transparency groups, patterns and luminosity blending are outside the editable converter's current support. This check confirms the fallback path on a working design document; it does not demonstrate editable reconstruction of that document. No private PDF content is included in the repository or release.
+
+Remaining acceptance: desktop file drop/password entry; a varied corpus of Figma, InDesign and Illustrator PDFs; rotated/skewed typography; CJK/RTL typography; visual comparisons of complex clipping/transparency and substituted fonts. Unsupported effects fall back by whole page.
