@@ -41,9 +41,11 @@ A browser-based preview is not proof of integration with Figma. Controller contr
 
 ## Window sizing
 
-The iframe observes its content root with `ResizeObserver` and sends a height request on the next animation frame. It measures the root bounding rectangle, not viewport/scroll height, so it can shrink as well as grow. The controller validates the height, fixes the width at 520 px and caps height at 650 px (4:5). The UI also considers available screen height; overflowing content scrolls. Identical height requests are deduplicated to avoid a resize feedback loop. Figma supplies the sole window title bar and close button. The iframe uses explicit 10 px scrollbars for the document and bounded page list, with a stable gutter in both themes. Rendering saves and restores the list scroll offset and window scroll position after replacing DOM content and restoring focus, avoiding jumps when pages are excluded or thumbnails arrive.
+The iframe requests a stable 650 px height on startup and checks available screen space on window resize. Only a shorter screen can reduce that height. Content, tab changes, translations and progress do not change the window size. The controller validates requests, fixes width at 520 px and caps height at 650 px (4:5). Overflowing content scrolls. Identical height requests are deduplicated. Figma supplies the sole window title bar and close button. The iframe uses explicit 10 px scrollbars for the document and bounded page list, with a stable gutter in both themes. Rendering saves and restores the list scroll offset and window scroll position after replacing DOM content and restoring focus, avoiding jumps when pages are excluded or thumbnails arrive.
 
 ## Localization and assets
+
+Export and Import share one footer outside both panels, including the donation action, contextual count and language menu with keyboard navigation.
 
 `src/locales.json` is the single translation catalog. Count-based labels use placeholders instead of English plural rules. Tests enforce key and placeholder parity. English is the initial locale; valid explicit choices are saved in `figma.clientStorage`.
 

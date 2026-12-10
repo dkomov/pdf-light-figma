@@ -30,8 +30,10 @@ type Prepared = {
 };
 const app = document.querySelector<HTMLElement>("#app")!;
 app.innerHTML =
-  '<nav class="mode-tabs" aria-label="PDF Light"><button id="mode-export" type="button">Export</button><button id="mode-import" type="button">Import</button></nav><div id="export-panel"></div><div id="import-panel" hidden></div>';
+  '<nav class="mode-tabs" aria-label="PDF Light"><button id="mode-export" type="button">Export</button><button id="mode-import" type="button">Import</button></nav><div id="export-panel"></div><div id="import-panel" hidden></div><footer id="app-footer" class="app-footer"></footer>';
 const root = document.querySelector<HTMLElement>("#export-panel")!;
+const footer = document.querySelector<HTMLElement>("#app-footer")!;
+let importSelection = { selected: 0, total: 0 };
 let activeMode: "export" | "import" = "export",
   importBusy = false;
 let importView: ReturnType<typeof importUI>;
@@ -140,6 +142,56 @@ function move(from: number, to: number) {
   invalidate();
   render();
 }
+function renderFooter() {
+  const included = includedFrames();
+  const count =
+    activeMode === "import"
+      ? importSelection.total
+        ? t("importSelected", {
+            n: importSelection.selected,
+            total: importSelection.total,
+          })
+        : ""
+      : frames.length
+        ? t("pages", {
+            files: included.length
+              ? exportGroups(included, exportMode(), pageName).length
+              : 0,
+            n: included.length,
+          })
+        : "";
+  footer.innerHTML = `<div class="footer"><button class="thanks" id="thanks">${icon(heartIcon)}${esc(t("thanks"))}</button><span>${esc(count)}</span><button class="language" id="language" aria-label="${esc(t("language"))}" aria-haspopup="listbox" aria-expanded="${menu}" ${busy || hostBusy || importBusy ? "disabled" : ""}>${catalog.locales[locale].code}${icon(chevronIcon)}</button>${
+    menu
+      ? `<div class="language-menu"><h2>${esc(t("language"))}</h2><div role="listbox" aria-label="${esc(t("language"))}">${Object.entries(
+          catalog.locales,
+        )
+          .map(
+            ([id, l]) =>
+              `<button role="option" aria-selected="${id === locale}" data-locale="${id}" lang="${id}"><span>${l.name}</span><small>${l.code}${id === locale ? " ✓" : ""}</small></button>`,
+          )
+          .join("")}</div><p class="muted">${esc(t("langHint"))}</p></div>`
+      : ""
+  }</div>`;
+  footer.querySelector<HTMLButtonElement>("#thanks")!.onclick = () =>
+    send({ type: "thanks" });
+  footer.querySelector<HTMLButtonElement>("#language")!.onclick = () => {
+    menu = !menu;
+    renderFooter();
+    if (menu)
+      footer.querySelector<HTMLButtonElement>("[aria-selected=true]")?.focus();
+  };
+  footer.querySelectorAll<HTMLButtonElement>("[data-locale]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        locale = b.dataset.locale as Locale;
+        menu = false;
+        send({ type: "locale", locale });
+        render();
+        importView.render();
+        footer.querySelector<HTMLButtonElement>("#language")?.focus();
+      }),
+  );
+}
 function updateTabs() {
   for (const mode of ["export", "import"] as const) {
     const button = document.querySelector<HTMLButtonElement>("#mode-" + mode)!;
@@ -148,11 +200,13 @@ function updateTabs() {
     button.disabled = busy || hostBusy || importBusy;
     button.onclick = () => {
       activeMode = mode;
+      menu = false;
       root.hidden = mode !== "export";
       document.querySelector<HTMLElement>("#import-panel")!.hidden =
         mode !== "import";
       updateTabs();
       if (mode === "import") importView.render();
+      renderFooter();
       window.scrollTo(0, 0);
     };
   }
@@ -175,9 +229,6 @@ function render() {
     `<div class="options" role="radiogroup" aria-label="${esc(t(group === "ppi" ? "raster" : "vector"))}">${values.map((v, i) => `<button class="option" role="radio" aria-checked="${settings[group] === v}" data-group="${group}" data-value="${v}" ${disabled ? "disabled" : ""}><strong>${display[i]}</strong><span>${esc(t(labels[i]))}</span></button>`).join("")}</div>`;
   const pdf = singlePdf();
   const included = includedFrames();
-  const groups = included.length
-    ? exportGroups(included, exportMode(), pageName)
-    : [];
   const emptySections = sections.filter(
     (s) => !frames.some((f) => f.sectionId === s.id),
   ).length;
@@ -212,39 +263,11 @@ function render() {
  <section><div class="heading"><h2>${esc(t("vector"))}</h2><small>${esc(t("precision"))}</small></div>${choices("digits", [null, 2, 1], ["original", "mild", "strong"], ["0.001", "0.01", "0.1"])}<p class="muted setting-hint">${esc(t("vectorHint"))}</p></section></div>`
      : `<section class="empty"><div class="empty-mark" aria-hidden="true">#</div><h2>${esc(t("emptyTitle"))}</h2><p>${esc(t("emptyBody"))}</p><small><strong>Shift</strong> ${esc(t("emptyShift"))}</small></section>`
  }
- <footer class="summary"><div class="estimate"><div><p class="muted">${esc(t(result ? "actualSize" : "estimated"))}</p><div class="figures"><span class="size">${result ? size(result.bytes.length) : "—"}</span>${result ? `<small>${esc(t("before", { size: size(result.before) }))}</small>` : ""}</div></div>${frames.length ? `<button class="calculate" id="calculate" ${disabled || !included.length ? "disabled" : ""}>${icon(refreshIcon)}${esc(t("calculate"))}</button>` : ""}</div>
+ <section class="summary"><div class="estimate"><div><p class="muted">${esc(t(result ? "actualSize" : "estimated"))}</p><div class="figures"><span class="size">${result ? size(result.bytes.length) : "—"}</span>${result ? `<small>${esc(t("before", { size: size(result.before) }))}</small>` : ""}</div></div>${frames.length ? `<button class="calculate" id="calculate" ${disabled || !included.length ? "disabled" : ""}>${icon(refreshIcon)}${esc(t("calculate"))}</button>` : ""}</div>
  <div class="status" role="status" aria-live="polite">${status ? esc(t(status)) : ""}</div>${busy ? `<div class="progress" role="progressbar" aria-label="${esc(t("busy"))}" aria-valuenow="${Math.round(progress * 100)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${progress * 100}%"></span></div><button class="cancel" id="cancel">${esc(t("cancel"))}</button>` : ""}
  ${result?.skipped ? `<p class="warning">${esc(t("partial"))}</p>` : ""}<button class="primary" id="export" ${!included.length || disabled ? "disabled" : ""}>${esc(t(result ? "download" : "export"))}${result ? " " + (result.merge ? "PDF" : "ZIP") : ""}</button>
- ${frames.length && !included.length ? `<p class="warning" role="status">${esc(t("allExcluded"))}</p>` : ""}${emptySections ? `<p class="warning">${esc(t("emptySections", { n: emptySections }))}</p>` : ""}${!frames.length ? `<p class="muted" style="text-align:center">${esc(t("emptyHelp"))}</p>` : ""}<div class="footer"><button class="thanks" id="thanks">${icon(heartIcon)}${esc(t("thanks"))}</button><span>${frames.length ? esc(t("pages", { files: groups.length, n: included.length })) : ""}</span><button class="language" id="language" aria-label="${esc(t("language"))}" aria-haspopup="listbox" aria-expanded="${menu}">${catalog.locales[locale].code}${icon(chevronIcon)}</button>${
-   menu
-     ? `<div class="language-menu"><h2>${esc(t("language"))}</h2><div role="listbox" aria-label="${esc(t("language"))}">${Object.entries(
-         catalog.locales,
-       )
-         .map(
-           ([id, l]) =>
-             `<button role="option" aria-selected="${id === locale}" data-locale="${id}" lang="${id}"><span>${l.name}</span><small>${l.code}${id === locale ? " ✓" : ""}</small></button>`,
-         )
-         .join("")}</div><p class="muted">${esc(t("langHint"))}</p></div>`
-     : ""
- }</div></footer>`;
-  root.querySelector<HTMLButtonElement>("#thanks")!.onclick = () =>
-    send({ type: "thanks" });
-  root.querySelector<HTMLButtonElement>("#language")!.onclick = () => {
-    menu = !menu;
-    render();
-    if (menu)
-      root.querySelector<HTMLButtonElement>("[aria-selected=true]")?.focus();
-  };
-  root.querySelectorAll<HTMLButtonElement>("[data-locale]").forEach(
-    (b) =>
-      (b.onclick = () => {
-        locale = b.dataset.locale as Locale;
-        menu = false;
-        send({ type: "locale", locale });
-        render();
-        root.querySelector<HTMLButtonElement>("#language")?.focus();
-      }),
-  );
+ ${frames.length && !included.length ? `<p class="warning" role="status">${esc(t("allExcluded"))}</p>` : ""}${emptySections ? `<p class="warning">${esc(t("emptySections", { n: emptySections }))}</p>` : ""}${!frames.length ? `<p class="muted" style="text-align:center">${esc(t("emptyHelp"))}</p>` : ""}</section>`;
+  renderFooter();
   root
     .querySelector<HTMLButtonElement>("#calculate")
     ?.addEventListener("click", prepare);
@@ -511,11 +534,13 @@ window.addEventListener("message", (event) => {
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && menu) {
     menu = false;
-    render();
-    root.querySelector<HTMLButtonElement>("#language")?.focus();
+    renderFooter();
+    footer.querySelector<HTMLButtonElement>("#language")?.focus();
   } else if (menu && ["ArrowDown", "ArrowUp"].includes(e.key)) {
     e.preventDefault();
-    const opts = [...root.querySelectorAll<HTMLButtonElement>("[data-locale]")];
+    const opts = [
+      ...footer.querySelectorAll<HTMLButtonElement>("[data-locale]"),
+    ];
     const i = opts.indexOf(document.activeElement as HTMLButtonElement);
     opts[
       (i + (e.key === "ArrowDown" ? 1 : -1) + opts.length) % opts.length
@@ -525,12 +550,10 @@ document.addEventListener("keydown", (e) => {
 document.addEventListener("click", (e) => {
   if (menu && !(e.target as Element).closest(".language-menu,#language")) {
     menu = false;
-    render();
+    renderFooter();
   }
 });
-// Measure the content, not the viewport: measuring scrollHeight would preserve
-// the old empty space when content shrinks. ResizeObserver also covers wrapping,
-// translations, progress messages and fonts settling after the first render.
+// Keep both modes at 520 × 650; only a shorter screen can reduce the height.
 let lastHeight = 0;
 let resizeFrame = 0;
 function fitWindow() {
@@ -538,10 +561,7 @@ function fitWindow() {
   resizeFrame = requestAnimationFrame(() => {
     const available = window.screen.availHeight;
     const limit = available > 0 ? Math.max(240, available - 160) : 650;
-    const height = Math.max(
-      180,
-      Math.min(650, limit, Math.ceil(app.getBoundingClientRect().height)),
-    );
+    const height = Math.min(650, limit);
     if (height === lastHeight) return;
     lastHeight = height;
     send({ type: "resize", height });
@@ -555,17 +575,14 @@ importView = importUI(
   (value) => {
     importBusy = value;
     updateTabs();
+    renderFooter();
   },
   (value) => {
-    if (value in catalog.locales) {
-      locale = value as Locale;
-      send({ type: "locale", locale });
-      render();
-      importView.render();
-    }
+    importSelection = value;
+    renderFooter();
   },
 );
 render();
-new ResizeObserver(fitWindow).observe(app);
+fitWindow();
 window.addEventListener("resize", fitWindow);
 send({ type: "ready" });

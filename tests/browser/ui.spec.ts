@@ -264,59 +264,56 @@ test("host messages with an incorrect run channel are ignored", async ({
   await expect(page.locator(".frame-name")).toHaveCount(3);
 });
 
-test("window follows content height when frames are added and removed", async ({
+test("window height stays stable across modes, page counts and translations", async ({
   page,
 }) => {
   await boot(page);
-  // A large virtual screen keeps this test focused on content sizing; the host
-  // controller separately tests the maximum height clamp.
-  await page.evaluate(() =>
-    Object.defineProperty(window.screen, "availHeight", {
-      value: 1400,
-      configurable: true,
-    }),
+  // Force an observable screen-size change before testing the fixed size.
+  const screenHeight = async (value: number) => {
+    await page.evaluate((value) => {
+      Object.defineProperty(window.screen, "availHeight", {
+        value,
+        configurable: true,
+      });
+      window.dispatchEvent(new Event("resize"));
+    }, value);
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            (window as any).requests
+              .filter((m: any) => m.type === "resize")
+              .at(-1)?.height,
+        ),
+      )
+      .toBe(Math.min(650, value - 160));
+  };
+  await screenHeight(720);
+  await screenHeight(1400);
+  const requestsBefore = await page.evaluate(
+    () =>
+      (window as any).requests.filter((m: any) => m.type === "resize").length,
   );
-  const measured = () =>
-    page.evaluate(() => ({
-      height: Math.ceil(
-        document.querySelector("#app")!.getBoundingClientRect().height,
-      ),
-      requested: (window as any).requests
-        .filter((m: any) => m.type === "resize")
-        .slice(-1)[0]?.height,
-    }));
-  await send(page, {
-    type: "selection",
-    revision: 1,
-    frames: frames.slice(0, 1),
-  });
-  await expect
-    .poll(async () => {
-      const s = await measured();
-      return s.requested === Math.min(650, s.height);
-    })
-    .toBe(true);
-  const one = await measured();
-  await send(page, { type: "selection", revision: 2, frames });
-  await expect
-    .poll(async () => {
-      const s = await measured();
-      return s.requested === Math.min(650, s.height) && s.height > one.height;
-    })
-    .toBe(true);
-  await send(page, {
-    type: "selection",
-    revision: 3,
-    frames: frames.slice(0, 1),
-  });
-  await expect
-    .poll(async () => {
-      const s = await measured();
-      return (
-        s.requested === Math.min(650, one.height) && s.height === one.height
-      );
-    })
-    .toBe(true);
+  await send(page, { type: "selection", revision: 1, frames });
+  await page.locator("#mode-import").click();
+  await expect(page.locator("#app-footer")).toBeInViewport();
+  expect(
+    await page
+      .locator("#app")
+      .evaluate((el) => el.getBoundingClientRect().height),
+  ).toBe(650);
+  await page.locator("#language").click();
+  await page.locator('[data-locale="de"]').click();
+  await page.locator("#mode-export").click();
+  await send(page, { type: "selection", revision: 2, frames: [] });
+  await page.locator("#mode-import").click();
+  await page.waitForTimeout(100);
+  expect(
+    await page.evaluate(
+      () =>
+        (window as any).requests.filter((m: any) => m.type === "resize").length,
+    ),
+  ).toBe(requestsBefore);
   await expect(page.locator("header,#close")).toHaveCount(0);
 });
 
@@ -856,12 +853,30 @@ test("4:5 window has reserved visible scrollbars in both themes and fits short s
   page,
 }) => {
   await boot(page);
-  await page.evaluate(() =>
+  await page.evaluate(() => {
+    Object.defineProperty(window.screen, "availHeight", {
+      value: 720,
+      configurable: true,
+    });
+    window.dispatchEvent(new Event("resize"));
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window as any).requests
+            .filter((m: any) => m.type === "resize")
+            .at(-1)?.height,
+      ),
+    )
+    .toBe(560);
+  await page.evaluate(() => {
     Object.defineProperty(window.screen, "availHeight", {
       value: 1400,
       configurable: true,
-    }),
-  );
+    });
+    window.dispatchEvent(new Event("resize"));
+  });
   await send(page, {
     type: "selection",
     revision: 1,
