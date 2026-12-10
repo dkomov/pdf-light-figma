@@ -2,6 +2,14 @@
 
 Changes follow the spirit of Keep a Changelog. Versions follow Semantic Versioning; 0.x releases are previews.
 
+## 0.4.1 — 2026-12-10
+
+### Fixed
+
+- Use one shared footer for Export and Import, with the same Say thanks button and keyboard-accessible language menu.
+- Keep the window at 520 × 650 across tab changes, PDF loading and translations; reduce height only for limited screen space.
+- Keep the shared footer at the bottom of short views and let long content scroll.
+
 ## 0.4.0 — 2026-12-10
 
 ### Added

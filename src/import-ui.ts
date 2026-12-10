@@ -1,4 +1,3 @@
-import catalog from "./locales.json";
 import { openPdf, renderPage, convertPage } from "./import-pdf";
 import type {
   PDFDocumentProxy,
@@ -18,7 +17,7 @@ export function importUI(
   t: Translate,
   send: (m: Record<string, unknown>) => void,
   lock: (busy: boolean) => void,
-  chooseLocale: (locale: string) => void,
+  selectionChanged: (value: { selected: number; total: number }) => void,
 ) {
   let doc: PDFDocumentProxy | undefined,
     loading: PDFDocumentLoadingTask | undefined,
@@ -214,16 +213,8 @@ export function importUI(
       <p class="muted">${esc(t("importLimits"))}</p>
       ${error ? `<p class="warning" role="alert">${esc(t(error))}</p>` : ""}
       ${busy ? `<p role="status">${esc(progress)}</p><button class="cancel" id="import-cancel">${esc(t("cancel"))}</button>` : `<button id="import-start" class="primary" ${!doc || !selected.size ? "disabled" : ""}>${esc(t("importStart"))}</button>`}
-      ${report ? `<div class="import-report" role="status"><strong>${esc(t("importDone", { n: report.count }))}</strong>${report.fallback.length ? `<p>${esc(t("importFallback", { pages: report.fallback.join(", ") }))}</p>` : ""}${report.fonts.length ? `<p>${esc(t("importFontReport"))}</p><ul>${report.fonts.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>` : ""}<p class="muted">${esc(t("importCheckText"))}</p></div>` : ""}<label class="import-language">${esc(t("language"))}<select id="import-language" ${busy ? "disabled" : ""}>${Object.entries(
-        catalog.locales,
-      )
-        .map(
-          ([id, l]) =>
-            `<option value="${id}" ${id === document.documentElement.lang ? "selected" : ""}>${l.name}</option>`,
-        )
-        .join("")}</select></label></div>`;
-    root.querySelector<HTMLSelectElement>("#import-language")!.onchange = (e) =>
-      chooseLocale((e.target as HTMLSelectElement).value);
+      ${report ? `<div class="import-report" role="status"><strong>${esc(t("importDone", { n: report.count }))}</strong>${report.fallback.length ? `<p>${esc(t("importFallback", { pages: report.fallback.join(", ") }))}</p>` : ""}${report.fonts.length ? `<p>${esc(t("importFontReport"))}</p><ul>${report.fonts.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>` : ""}<p class="muted">${esc(t("importCheckText"))}</p></div>` : ""}</div>`;
+    selectionChanged({ selected: selected.size, total: doc?.numPages || 0 });
     root.querySelector<HTMLInputElement>("#import-file")!.onchange = (e) => {
       const f = (e.target as HTMLInputElement).files?.[0];
       if (f) void load(f);

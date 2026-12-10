@@ -4,7 +4,7 @@
 
 Export selected Figma frames as smaller PDFs, or import PDF pages as editable layers and images. A small, local-first, open-source companion to [PDF Light for macOS](https://github.com/dkomov/pdf-light).
 
-**Developer preview · v0.4.0 · MIT.** The PDF engine and browser interface are tested automatically. Selection loading has been verified in Figma desktop; the complete export acceptance checklist remains in progress before a stable release.
+**Developer preview · v0.4.1 · MIT.** The PDF engine and browser interface are tested automatically. Selection loading has been verified in Figma desktop; the complete export acceptance checklist remains in progress before a stable release.
 
 <p><img src="docs/ui-light.png" alt="PDF Light export settings in light mode" width="360"> <img src="docs/ui-dark.png" alt="PDF Light export settings in dark mode" width="360"></p>
 
@@ -17,13 +17,13 @@ Export selected Figma frames as smaller PDFs, or import PDF pages as editable la
 - Downsamples supported raster images to **288, 144, or 72 ppi**, based on their actual placement in the PDF. Never upscales small images.
 - Keeps vector paths as vectors. Choose original coordinates, light optimization (`0.01`), or strong optimization (`0.1`). Large transforms retain extra digits to avoid magnifying rounding error.
 - Calculates the file first, then displays its actual download size. A change to the selection, page contents, or settings invalidates the prepared file.
-- Fits the window height to its contents, with scrolling for long selections. Uses a single Figma-provided title bar.
+- Keeps the same 520 × 650 window across Export and Import, with scrolling for long content and a shared donation/language footer. Uses a single Figma-provided title bar.
 - Uses a #CCFF00 lime accent and Figma's light/dark theme. English by default, with remembered Russian, German, French, Spanish, Italian, Simplified Chinese, Japanese, and Korean translations.
 - Works locally: no document uploads, analytics, accounts, or backend. The optional **Say thanks** button opens PayPal in your browser.
 
 ## Install the preview
 
-1. Download `pdf-light-figma-0.4.0.zip` from [Releases](https://github.com/dkomov/pdf-light-figma/releases) and extract it.
+1. Download `pdf-light-figma-0.4.1.zip` from [Releases](https://github.com/dkomov/pdf-light-figma/releases) and extract it.
 2. Open a design file in **Figma desktop**.
 3. Choose **Plugins → Development → Import plugin from manifest…**, then select the extracted `manifest.json`.
 4. Run **PDF Light** from the Development menu and select frames or sections.
@@ -51,7 +51,7 @@ Cancel, a page switch, or an import error removes only the incomplete section. E
 
 ## Include or exclude pages
 
-The window is 520 px wide and up to 650 px tall (4:5), shrinking for shorter content or limited screen space. Scrollbars remain visible on the right of the window and the page list in both themes. The page list sits in a separate bordered panel, with space between its cards and scrollbar.
+The window is 520 × 650 px (4:5) in both tabs. Its height only reduces when screen space is limited; switching tabs, loading pages and changing language do not resize it. Scrollbars remain visible on the right of the window and the page list in both themes. The page list sits in a separate bordered panel, with space between its cards and scrollbar.
 
 Click the eye beside a page to exclude it from the download. The row stays in the list, dimmed with a crossed-out eye; click again to include it. Only included pages receive page numbers and contribute to the PDF count and calculated size. Changing inclusion clears the previously calculated result. The automatic filename follows the first included page or section; a name you entered stays unchanged.
 

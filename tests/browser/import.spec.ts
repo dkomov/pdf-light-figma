@@ -9,9 +9,11 @@ async function boot(page: any, auto = true) {
   await page.evaluate((auto: boolean) => {
     const w = window as any;
     w.importMessages = [];
+    w.hostMessages = [];
     w.imported = [];
     window.addEventListener("message", (e) => {
       const m = e.data?.pluginMessage;
+      if (m?.type) w.hostMessages.push(m);
       if (!m?.type?.startsWith("import-")) return;
       w.importMessages.push(m);
       if (!auto) return;
@@ -166,7 +168,8 @@ test("import translations remain usable in all nine languages", async ({
   doc.addPage([200, 300]);
   await upload(page, await doc.save());
   for (const [id, l] of Object.entries(catalog.locales)) {
-    await page.locator("#import-language").selectOption(id);
+    await page.locator("#language").click();
+    await page.locator(`[data-locale="${id}"]`).click();
     await expect(page.locator("#mode-import")).toHaveText(l.tabImport);
     await expect(page.locator("#import-start")).toHaveText(l.importStart);
     expect(
@@ -177,7 +180,8 @@ test("import translations remain usable in all nine languages", async ({
       ),
     ).toBe(0);
   }
-  await page.locator("#import-language").selectOption("ru");
+  await page.locator("#language").click();
+  await page.locator('[data-locale="ru"]').click();
   await page.locator("html").evaluate((e) => e.classList.add("figma-dark"));
   await page.screenshot({
     path: "test-results/import-ui-dark.png",
@@ -316,4 +320,37 @@ test("password-protected PDFs retry after a wrong password and unlock locally", 
   await expect(page.locator("#import-start")).toBeEnabled();
   await expect(page.locator("#import-password")).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test("Import and Export share thanks and keyboard language controls", async ({
+  page,
+}) => {
+  await boot(page);
+  await expect(page.locator("#import-language")).toHaveCount(0);
+  await expect(page.locator("#thanks")).toHaveCount(1);
+  await expect(page.locator("#language")).toHaveCount(1);
+  await page.locator("#thanks").click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window as any).hostMessages.filter((m: any) => m.type === "thanks")
+            .length,
+      ),
+    )
+    .toBe(1);
+  await page.locator("#language").click();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("html")).toHaveAttribute("lang", "ru");
+  await expect(page.locator("#thanks")).toHaveText("Сказать спасибо");
+  const importedFooter = await page.locator("#app-footer").innerHTML();
+  await page.locator("#mode-export").click();
+  await expect(page.locator("#language")).toContainText("RU");
+  expect(await page.locator("#app-footer").innerHTML()).toBe(importedFooter);
+  await page.locator("#mode-import").click();
+  await page.locator("#language").click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#language")).toBeFocused();
+  await expect(page.locator(".language-menu")).toHaveCount(0);
 });

@@ -581,6 +581,7 @@ small {
 .import-drop {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 8px;
   padding: 24px 16px;
   border: 1px dashed var(--border);
@@ -680,19 +681,30 @@ small {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
-.import-language {
+
+#app {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  color: var(--muted);
-  font-size: 11px;
+  flex-direction: column;
+  min-height: 100vh;
 }
-.import-language select {
-  font: inherit;
-  color: var(--text);
+#export-panel,
+#import-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+}
+.summary {
+  margin-top: auto;
+}
+.import-content,
+.import-drop {
+  flex: 1;
+}
+.app-footer {
+  padding: 12px 20px 16px;
   background: var(--soft);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 6px;
+}
+.language-menu {
+  max-height: calc(100vh - 80px);
+  overflow-y: auto;
 }

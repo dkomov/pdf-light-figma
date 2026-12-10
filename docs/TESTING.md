@@ -62,3 +62,7 @@ Native Figma API validation imported a synthetic page as an image rectangle, edi
 A local two-page Figma export completed the browser import path with both pages retained as images. Its soft masks, transparency groups, patterns and luminosity blending are outside the editable converter's current support. This check confirms the fallback path on a working design document; it does not demonstrate editable reconstruction of that document. No private PDF content is included in the repository or release.
 
 Remaining acceptance: desktop file drop/password entry; a varied corpus of Figma, InDesign and Illustrator PDFs; rotated/skewed typography; CJK/RTL typography; visual comparisons of complex clipping/transparency and substituted fonts. Unsupported effects fall back by whole page.
+
+## Shared footer verification (0.4.1)
+
+Browser checks verify one shared donation action and language control across both tabs, keyboard language selection/Escape, all nine import translations, a stable 650 px window height across modes/content/languages and adaptation to shorter screens. Existing export, import and scroll-position tests remain part of the suite.
