@@ -1,4 +1,5 @@
 /// <reference types="@figma/plugin-typings" />
+import { createImporter } from "./import-host";
 // Figma can relay UI messages through nested sandbox frames. Bind both directions
 // to this run instead of relying on the browser MessageEvent.source identity.
 const channel = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
@@ -76,6 +77,7 @@ function selected() {
 }
 let thumbnailTimer: ReturnType<typeof setTimeout> | undefined;
 function selection() {
+  if (importer.active) return;
   revision++;
   const current = selected();
   send({
@@ -108,16 +110,19 @@ function selection() {
     }
   }, 250);
 }
+const importer = createImporter(figma, send, selection);
 let page = figma.currentPage;
 page.on("nodechange", selection);
 figma.on("selectionchange", selection);
 figma.on("currentpagechange", () => {
+  if (importer.active) importer.cancel();
   page.off("nodechange", selection);
   page = figma.currentPage;
   page.on("nodechange", selection);
   selection();
 });
 figma.on("close", () => {
+  if (importer.active) importer.cancel();
   cancelled = true;
   page.off("nodechange", selection);
 });
@@ -125,6 +130,12 @@ figma.ui.onmessage = async (message: unknown) => {
   if (!message || typeof message !== "object") return;
   const m = message as Record<string, unknown>;
   if (m.channel !== channel) return;
+  if (typeof m.type === "string" && m.type.startsWith("import-")) {
+    if (exporting)
+      send({ type: "import-error", job: m.job, code: "importBusy" });
+    else await importer.handle(m);
+    return;
+  }
   if (m.type === "resize") {
     if (
       typeof m.height !== "number" ||
@@ -165,7 +176,7 @@ figma.ui.onmessage = async (message: unknown) => {
       revision,
     });
   } else if (m.type === "cancel") cancelled = true;
-  else if (m.type === "export" && !exporting) {
+  else if (m.type === "export" && !exporting && !importer.active) {
     const request = m.request;
     const rev = revision;
     if (

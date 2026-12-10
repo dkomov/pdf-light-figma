@@ -548,3 +548,151 @@ small {
 .section-toggle {
   margin-bottom: 12px;
 }
+
+[hidden] {
+  display: none !important;
+}
+.mode-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.mode-tabs button {
+  flex: 1;
+  padding: 8px;
+  border-radius: 7px;
+  color: var(--muted);
+}
+.mode-tabs button[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.import-content {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.import-content .heading {
+  margin: 0;
+}
+.import-drop {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 24px 16px;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  background: var(--soft);
+  text-align: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.import-drop span {
+  color: var(--muted);
+  font-size: 11px;
+}
+.import-drop input {
+  max-width: 100%;
+  font-size: 11px;
+}
+.import-select {
+  display: flex;
+  gap: 12px;
+  font-size: 11px;
+  color: var(--accent-text);
+}
+.import-page {
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.import-page input,
+.import-modes input {
+  accent-color: var(--focus);
+}
+.import-page img,
+.import-placeholder {
+  width: 40px;
+  height: 54px;
+  object-fit: contain;
+  background: white;
+}
+.import-modes {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.import-modes legend {
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+.import-modes label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.import-report {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--soft);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.import-report ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 11px;
+}
+#import-password-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+#import-password {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--base);
+  color: var(--text);
+  padding: 8px;
+}
+.import-drop {
+  position: relative;
+}
+.import-drop input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+}
+.import-drop:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+.import-language {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.import-language select {
+  font: inherit;
+  color: var(--text);
+  background: var(--soft);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px;
+}

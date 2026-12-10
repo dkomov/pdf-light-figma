@@ -2,11 +2,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
-import { transformSync } from "esbuild";
-const code = transformSync(readFileSync("src/code.ts", "utf8"), {
-  loader: "ts",
+import { buildSync } from "esbuild";
+const code = buildSync({
+  entryPoints: ["src/code.ts"],
+  bundle: true,
+  write: false,
+  format: "iife",
   target: "es2017",
-}).code;
+}).outputFiles[0].text;
 function harness(
   exportAsync: () => Promise<Uint8Array> = async () =>
     new Uint8Array([1, 2, 3]),

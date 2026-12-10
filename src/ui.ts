@@ -1,3 +1,4 @@
+import { importUI } from "./import-ui";
 import catalog from "./locales.json";
 import { optimizePdf, type Settings } from "./pdf";
 import {
@@ -27,7 +28,13 @@ type Prepared = {
   revision: number;
   merge: boolean;
 };
-const root = document.querySelector<HTMLElement>("#app")!;
+const app = document.querySelector<HTMLElement>("#app")!;
+app.innerHTML =
+  '<nav class="mode-tabs" aria-label="PDF Light"><button id="mode-export" type="button">Export</button><button id="mode-import" type="button">Import</button></nav><div id="export-panel"></div><div id="import-panel" hidden></div>';
+const root = document.querySelector<HTMLElement>("#export-panel")!;
+let activeMode: "export" | "import" = "export",
+  importBusy = false;
+let importView: ReturnType<typeof importUI>;
 let locale: Locale = "en",
   frames: Frame[] = [],
   sections: Section[] = [],
@@ -133,7 +140,25 @@ function move(from: number, to: number) {
   invalidate();
   render();
 }
+function updateTabs() {
+  for (const mode of ["export", "import"] as const) {
+    const button = document.querySelector<HTMLButtonElement>("#mode-" + mode)!;
+    button.textContent = t(mode === "export" ? "tabExport" : "tabImport");
+    button.setAttribute("aria-pressed", String(activeMode === mode));
+    button.disabled = busy || hostBusy || importBusy;
+    button.onclick = () => {
+      activeMode = mode;
+      root.hidden = mode !== "export";
+      document.querySelector<HTMLElement>("#import-panel")!.hidden =
+        mode !== "import";
+      updateTabs();
+      if (mode === "import") importView.render();
+      window.scrollTo(0, 0);
+    };
+  }
+}
 function render() {
+  updateTabs();
   const active = document.activeElement?.id;
   // Rebuilding the list replaces its scroll container. Keep both scroll
   // positions across eye toggles, thumbnails, translations and progress updates.
@@ -415,9 +440,14 @@ function saveDownload() {
 window.addEventListener("message", (event) => {
   const m = event.data?.pluginMessage;
   if (!m || m.channel !== channel || typeof m.type !== "string") return;
+  if (m.type.startsWith("import-")) {
+    importView.handle(m);
+    return;
+  }
   if (m.type === "locale" && m.locale in catalog.locales) {
     locale = m.locale;
     render();
+    importView?.render();
   } else if (m.type === "selection") {
     const old = frames;
     const hadSections = sections.length > 0;
@@ -510,14 +540,32 @@ function fitWindow() {
     const limit = available > 0 ? Math.max(240, available - 160) : 650;
     const height = Math.max(
       180,
-      Math.min(650, limit, Math.ceil(root.getBoundingClientRect().height)),
+      Math.min(650, limit, Math.ceil(app.getBoundingClientRect().height)),
     );
     if (height === lastHeight) return;
     lastHeight = height;
     send({ type: "resize", height });
   });
 }
+importView = importUI(
+  document.querySelector<HTMLElement>("#import-panel")!,
+  (key, vars) =>
+    t(key in catalog.locales.en ? (key as Key) : "importError", vars),
+  send,
+  (value) => {
+    importBusy = value;
+    updateTabs();
+  },
+  (value) => {
+    if (value in catalog.locales) {
+      locale = value as Locale;
+      send({ type: "locale", locale });
+      render();
+      importView.render();
+    }
+  },
+);
 render();
-new ResizeObserver(fitWindow).observe(root);
+new ResizeObserver(fitWindow).observe(app);
 window.addEventListener("resize", fitWindow);
 send({ type: "ready" });

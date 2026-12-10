@@ -2,6 +2,21 @@
 
 Changes follow the spirit of Keep a Changelog. Versions follow Semantic Versioning; 0.x releases are previews.
 
+## 0.4.0 — 2026-12-10
+
+### Added
+
+- Local PDF import with file drop, page previews and selection, password entry, and separate Export / Import tabs.
+- Editable horizontal text, supported vector paths, raster images, transforms and clipping masks; character spacing and Cyrillic extraction with embedded subset fonts.
+- Image import mode and conservative whole-page image fallback for unsupported effects, with a page report. Missing fonts are substituted and listed.
+- One section per document, one frame per selected page, and rollback of incomplete imports on error, cancellation or page switch.
+- All import labels in nine languages. PDF.js, CMaps, standard fonts and image decoder resources are bundled for offline operation.
+
+### Limits
+
+- Import preview: maximum 50 MB, 50 pages and 16,000 pt per page side; up to 1500 editable paint operations per page before image fallback. No OCR, component/auto-layout reconstruction or guaranteed original text metrics.
+- Synthetic native Figma layer creation verified, including editable text, vectors, image placement and clipping masks. Broader real-document desktop acceptance remains pending.
+
 ## 0.3.2 — 2026-12-01
 
 ### Changed
